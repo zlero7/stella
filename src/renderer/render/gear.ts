@@ -162,7 +162,7 @@ function wing(g: CanvasRenderingContext2D, rx: number, d: number, jy: number, k0
 // 필드 판과 양옆 기둥·램프 (노트 아래에 깔린다)
 export function drawGearBack(g: CanvasRenderingContext2D, x: number, fw: number, jy: number, pa: number, lit: Lit, k0: GearSkin) {
   if (ART[k0.id]) { g.globalAlpha = 0.55; g.fillStyle = k0.dark; g.fillRect(x - 4, 0, fw + 8, 720); g.globalAlpha = 1 // 비치는 영상 색(청록 등)이 스킨 색에 섞이지 않게 먼저 어둡게 깐다
-    ART[k0.id].back(g, x, fw, jy, pa, lit, k0); drawAmbient(g, k0, x, fw, jy, lit.hit); return } // 스틸 말고는 스킨이 틀을 직접 그린다
+    pixel(g, x - 110, 0, fw + 220, 720, PX, b => { ART[k0.id].back(b, x, fw, jy, pa, lit, k0); drawAmbient(b, k0, x, fw, jy, lit.hit) }); return } // 스틸 말고는 스킨이 틀을 직접 그린다
   g.fillStyle = `rgba(${k0.field},${pa})`; g.fillRect(x - 4, 0, fw + 8, 720)
   fieldDecor(g, x, fw, jy, k0, styleOf(k0.id).field)
   rail(g, x - 30, -1, jy, k0); rail(g, x + fw + 4, 1, jy, k0)
@@ -173,7 +173,7 @@ export function drawGearBack(g: CanvasRenderingContext2D, x: number, fw: number,
 
 // 판정선 아래 콘솔의 몸통·스피커·선반·치비 캐릭터 (노트와 이펙트 위, 건반 아래)
 export function drawConsoleBack(g: CanvasRenderingContext2D, x: number, fw: number, jy: number, diffCol: string, chibi: boolean, k0: GearSkin) {
-  if (ART[k0.id]) return ART[k0.id].consoleBack(g, x, fw, jy, diffCol, chibi, k0)
+  if (ART[k0.id]) return pixel(g, x - 110, jy, fw + 220, 720 - jy, PX, b => ART[k0.id].consoleBack(b, x, fw, jy, diffCol, chibi, k0))
   const top = jy + 22
   const ins = styleOf(k0.id).cut, drop = Math.round(ins * 1.6) // 윗모서리를 깎는 정도는 스킨마다 다르다
   g.beginPath(); g.moveTo(x - 64 + ins, top); g.lineTo(x + fw + 64 - ins, top); g.lineTo(x + fw + 64, top + drop); g.lineTo(x + fw + 64, 720); g.lineTo(x - 64, 720); g.lineTo(x - 64, top + drop); g.closePath()
@@ -204,7 +204,18 @@ const dotPattern = (g: CanvasRenderingContext2D) => {
   return (dots = g.createPattern(c, 'repeat')!)
 }
 
-export const keyArt = (id: string) => ART[id]?.key // 스틸이 아니면 건반도 스킨이 그린다
+export const keyArt = (id: string): PathKey | undefined => { const f = ART[id]?.key; return f && ((g, x, y, w, h, ...r) => pixel(g, x - 28, y - 28, w + 56, h + 56, 2, b => (f as (...a: unknown[]) => void)(b, x, y, w, h, ...r))) } // 스틸이 아니면 건반도 스킨이 그린다 (도트로 찍는다)
+type PathKey = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, ...r: any[]) => void
+// 도트 렌더: 영역을 1/k 크기 작은 캔버스에 그린 뒤 보간 없이 k배로 키워 찍는다 (그림 전체가 같은 도트 격자에 놓인다)
+const PX = 3 // 배경·틀의 도트 크기(화면 픽셀)
+const bufs = new Map<string, HTMLCanvasElement>()
+export function pixel(g: CanvasRenderingContext2D, x0: number, y0: number, w: number, h: number, k: number, draw: (b: CanvasRenderingContext2D) => void) {
+  x0 = Math.floor(x0 / k) * k; y0 = Math.floor(y0 / k) * k; w = Math.ceil(w / k) * k; h = Math.ceil(h / k) * k
+  const key = `${w / k}x${h / k}`; let c = bufs.get(key); if (!c) { c = document.createElement('canvas'); c.width = w / k; c.height = h / k; bufs.set(key, c) }
+  const b = c.getContext('2d')!; b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, c.width, c.height); b.setTransform(1 / k, 0, 0, 1 / k, -x0 / k, -y0 / k); b.save()
+  draw(b); b.restore()
+  const old = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(c, x0, y0, w, h); g.imageSmoothingEnabled = old
+}
 const rr6: PathFn = (g, x, y, w, h) => { g.beginPath(); g.roundRect(x, y, w, h, 6) }
 export interface Panel { score: number; scroll: number; mult: number; hp: number; hpLow: boolean; acc: number }
 // 건반 아래: 칩 네 개(속도·콤보 배율·체력·정확도). 점수는 화면 위 큰 글자가 보여 주므로 여기선 뺐다. 건반은 Play가 그린다
