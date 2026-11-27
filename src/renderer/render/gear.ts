@@ -8,7 +8,9 @@ import { ART3 } from './skinsArt3'
 import { ART4 } from './skinsArt4'
 import { ART5 } from './skinsArt5'
 import { ART6 } from './skinsArt6'
-import { drawAmbient, drawRailGloss } from './skinsAmbient'
+import { drawAmbient } from './skinsAmbient'
+import { drawPillars } from './skinsPillars'
+import { ART7 } from './skinsArt7'
 import { KEYS } from './skinsKeys'
 const OWNER_ID = 'zlero' // 제작자 계정은 꾸미기를 조건 없이 전부 쓴다
 
@@ -42,7 +44,7 @@ export const GEAR_SKINS: GearSkin[] = [
   sk('candy', '캔디', '플레이 200번', p => p.plays >= 200, '#1a0d1f', '#7a3f8f', '#ffc2ee', '#ff8ad8', '#7dffe0', '#fff0fb', '22,8,28', ['#ff6aa0', '#7dffe0', '#ffd45e']),
   sk('dancheong', '단청', '래더 30승', p => p.wins >= 30, '#0a0f0e', '#7a2420', '#e8b63a', '#ffcf5a', '#ff5a4a', '#fff2d0', '6,10,9', ['#c8352f', '#1f8a70', '#2a5fb0'])
 ]
-Object.assign(ART, ART2, ART3, ART4, ART5, ART6); for (const [id, key] of Object.entries(KEYS)) ART[id].key = key as never; setLamps(lamps) // 새로 그린 스킨 넷의 그림 (lamps는 아래에 선언돼 있어 호출 시점에 쓴다)
+Object.assign(ART, ART2, ART3, ART4, ART5, ART6, ART7); for (const [id, key] of Object.entries(KEYS)) ART[id].key = key as never; setLamps(lamps) // 새로 그린 스킨 넷의 그림 (lamps는 아래에 선언돼 있어 호출 시점에 쓴다)
 // 지금 쓸 기어: 고른 번호가 아직 안 풀렸으면 스틸 (프로필이 없으면 스틸만 쓴다)
 export const gearOf = (i: number, p: Profile | undefined) => { const g = GEAR_SKINS[i] ?? GEAR_SKINS[0]; return p && (p.id === OWNER_ID || g.ok(p)) || g === GEAR_SKINS[0] ? g : GEAR_SKINS[0] }
 // 스킨마다 다른 생김새: 기둥 무늬(rail)·필드 바탕 무늬(field)·날개 모양(wing)·콘솔 윗모서리를 깎는 정도(cut)
@@ -123,18 +125,21 @@ export function fieldDecor(g: CanvasRenderingContext2D, x: number, fw: number, j
 // 기둥 바깥 램프: 맞히면 시안 별이 빛나고, 놓치면 빨간 X가 켜지고, 콤보가 쌓이면 원판이 하나씩 켜진다
 export function lamps(g: CanvasRenderingContext2D, cx: number, lit: Lit, k0: GearSkin) {
   if (cx - 30 < 2 || cx + 30 > 1278) return // 화면 밖이면 그리지 않는다 (필드를 한쪽으로 붙였을 때)
-  const plate = mix(k0.dark, '#000000', 0.15), line = mix(k0.mid, k0.dark, 0.35)
-  g.fillStyle = plate; g.beginPath(); g.roundRect(cx - 27, 14, 54, 54, 8); g.fill(); g.strokeStyle = line; g.lineWidth = 2; g.stroke()
+  const plate = mix(k0.dark, '#000000', 0.15), line = mix(k0.mid, k0.light, 0.3)
+  const pl = (px: number, py: number, w: number, h: number, rad: number) => { // 입체 판: 위가 밝고 아래가 어두운 그라데이션, 윗선 반사, 안쪽 그늘
+    const gg = g.createLinearGradient(0, py, 0, py + h); gg.addColorStop(0, mix(k0.mid, k0.dark, 0.35)); gg.addColorStop(1, plate); g.fillStyle = gg; g.beginPath(); g.roundRect(px, py, w, h, rad); g.fill()
+    g.strokeStyle = line; g.lineWidth = 2; g.stroke(); g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.roundRect(px + 3, py + 2, w - 6, 3, 1.5); g.fill(); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1; g.beginPath(); g.roundRect(px + 2.5, py + 2.5, w - 5, h - 5, rad - 2); g.stroke() }
+  pl(cx - 27, 14, 54, 54, 8)
   g.globalAlpha = 0.55 + 0.45 * lit.hit
   if (k0.id === 'steel') glow(g, k0.accent, 16, () => { starPath(g, cx, 41, 19); g.fillStyle = lighten(k0.accent, 0.35); g.fill() })
   else g.drawImage(skinSprite(k0.id, true, k0.accent, 1), cx - 24, 41 - 11.5, 48, 23) // 램프 그림은 그 스킨의 노트 모양
   g.globalAlpha = 1
-  g.fillStyle = plate; g.beginPath(); g.roundRect(cx - 20, 78, 40, 40, 7); g.fill(); g.strokeStyle = line; g.stroke()
+  pl(cx - 20, 78, 40, 40, 7)
   g.strokeStyle = k0.warn; g.globalAlpha = 0.3 + 0.7 * lit.miss; g.lineWidth = 5; g.lineCap = 'round'
   g.beginPath(); g.moveTo(cx - 9, 89); g.lineTo(cx + 9, 107); g.moveTo(cx + 9, 89); g.lineTo(cx - 9, 107); g.stroke(); g.lineCap = 'butt'; g.globalAlpha = 1
   for (let i = 0; i < 3; i++) {
     const cy = 150 + i * 46, on = lit.combo > i
-    g.fillStyle = plate; g.beginPath(); g.roundRect(cx - 22, cy - 18, 44, 36, 8); g.fill(); g.strokeStyle = line; g.lineWidth = 2; g.stroke()
+    pl(cx - 22, cy - 18, 44, 36, 8)
     g.strokeStyle = on ? k0.accent : mix(k0.mid, k0.light, 0.3); g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 12, 0, 7); g.stroke()
     g.fillStyle = on ? lighten(k0.accent, 0.6) : mix(k0.dark, '#000000', 0.5); g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill()
   }
@@ -163,7 +168,7 @@ function wing(g: CanvasRenderingContext2D, rx: number, d: number, jy: number, k0
 // 필드 판과 양옆 기둥·램프 (노트 아래에 깔린다)
 export function drawGearBack(g: CanvasRenderingContext2D, x: number, fw: number, jy: number, pa: number, lit: Lit, k0: GearSkin) {
   if (ART[k0.id]) { g.globalAlpha = 0.55; g.fillStyle = k0.dark; g.fillRect(x - 4, 0, fw + 8, 720); g.globalAlpha = 1 // 비치는 영상 색(청록 등)이 스킨 색에 섞이지 않게 먼저 어둡게 깐다
-    ART[k0.id].back(g, x, fw, jy, pa, lit, k0); drawAmbient(g, k0, x, fw, jy, lit.hit); drawRailGloss(g, k0, x, fw, jy, lit.hit); return } // 스틸 말고는 스킨이 틀을 직접 그린다
+    ART[k0.id].back(g, x, fw, jy, pa, lit, k0); drawAmbient(g, k0, x, fw, jy, lit.hit); drawPillars(g, k0, x, fw, jy, lit.hit); return } // 스틸 말고는 스킨이 틀을 직접 그린다
   g.fillStyle = `rgba(${k0.field},${pa})`; g.fillRect(x - 4, 0, fw + 8, 720)
   fieldDecor(g, x, fw, jy, k0, styleOf(k0.id).field)
   rail(g, x - 30, -1, jy, k0); rail(g, x + fw + 4, 1, jy, k0)

@@ -1,4 +1,4 @@
-// 테마 모양 건반: 스틸(육각 패드)·네온(네온 사인 육각)·골드(톱니 메달)·포레스트(나뭇잎)·선셋(종이 등롱)
+// 테마 모양 건반: 스틸(육각 패드)·네온(네온 사인 육각)·골드(톱니 메달)·포레스트(나뭇잎)
 // 나머지 스킨의 건반은 각 skinsArt*.ts에 있다. gear.ts가 ART의 key를 이것으로 덮어쓴다 (함수 안에서만 skinsArt2를 쓰므로 순환 import가 안전하다)
 import { lab, vg } from './skinsArt2'
 import type { GearSkin } from './gear'
@@ -44,16 +44,5 @@ export const KEYS: Record<string, K> = {
     g.lineWidth = 0.9; for (const d of [-1, 1]) for (const t of [-0.45, -0.1, 0.25]) { g.beginPath(); g.moveTo(cx + t * R * 1.4, cy); g.lineTo(cx + t * R * 1.4 + R * 0.28, cy + d * H * 0.62); g.stroke() }
     g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(cx - R * 0.25, cy - H * 0.52, R * 0.4, H * 0.14, -0.15, 0, 7); g.fill()
     g.save(); g.shadowColor = 'rgba(0,20,0,.8)'; g.shadowBlur = 3; lab(g, x, y + (on ? 1.5 : 0), w, h, label, on ? '#10300c' : '#f2ffe6'); g.restore()
-  },
-  sunset(g, x, y, w, h, on, blue, label, k0) { // 종이 등롱: 갈비 무늬 몸통, 위아래 검은 뚜껑, 아래로 술
-    const cx = x + w / 2, top = y + 5 + (on ? 1.5 : 0), bw = Math.min(w - 22, 50), bh = h - 20, bx = cx - bw / 2
-    if (on) { g.save(); g.shadowColor = k0.accent; g.shadowBlur = 28 }
-    g.beginPath(); g.moveTo(bx + 6, top); g.quadraticCurveTo(bx - 6, top + bh / 2, bx + 6, top + bh); g.lineTo(bx + bw - 6, top + bh); g.quadraticCurveTo(bx + bw + 6, top + bh / 2, bx + bw - 6, top); g.closePath()
-    g.fillStyle = on ? vg(g, top, top + bh, '#fff6c0', '#ffb13b') : vg(g, top, top + bh, blue ? '#b45aa8' : '#ff9a5a', blue ? '#5a1a58' : '#d4402f'); g.fill(); if (on) g.restore()
-    g.strokeStyle = 'rgba(90,20,20,.45)'; g.lineWidth = 1; for (const t of [-0.5, 0, 0.5]) { g.beginPath(); g.moveTo(cx + t * (bw - 12), top); g.quadraticCurveTo(cx + t * (bw + 6), top + bh / 2, cx + t * (bw - 12), top + bh); g.stroke() }
-    g.fillStyle = '#241008'; g.beginPath(); g.roundRect(bx + 4, top - 4, bw - 8, 6, 2); g.fill(); g.beginPath(); g.roundRect(bx + 4, top + bh - 2, bw - 8, 6, 2); g.fill()
-    g.strokeStyle = '#ffcf5a'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(cx, top + bh + 4); g.lineTo(cx, top + bh + 10); g.stroke(); g.fillStyle = '#ffcf5a'; g.beginPath(); g.arc(cx, top + bh + 11, 2, 0, 7); g.fill()
-    g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(cx - bw * 0.22, top + bh * 0.25, 3, bh * 0.16, 0, 0, 7); g.fill()
-    lab(g, x, top - 5, w, bh + 10, label, on ? '#6a1a10' : '#fff0d8')
   }
 }

@@ -94,12 +94,12 @@ export const NOTES12: Record<string, Draw> = {
     x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 1; x.beginPath(); x.moveTo(25, 7); x.lineTo(35, 22); x.lineTo(25, 37); x.moveTo(67, 7); x.lineTo(57, 22); x.lineTo(67, 37); x.moveTo(35, 22); x.lineTo(57, 22); x.stroke()
     x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(30, 13); x.lineTo(32, 10); x.lineTo(34, 13); x.lineTo(32, 16); x.closePath(); x.fill(); dot(x, 60, 30, 1.4)
   },
-  sunset(x, o) { // 호박빛 해 원반: 노랑에서 분홍으로 번지고 아래쪽에 가로 틈이 난다
-    const p = pal(o, '#ffb13b'); glow(x, p.col, 13)
-    x.beginPath(); x.ellipse(46, 22, 37, 17, 0, 0, 7); x.fillStyle = vg(x, 5, 39, o ? '#fff2a0' : '#ffffff', o ? '#ff8a3a' : '#cfe0f5', o ? '#ff3d8a' : '#8aa2c4'); x.fill(); noGlow(x); x.strokeStyle = o ? '#7a2a1a' : '#6f86a8'; x.lineWidth = 1.6; x.stroke()
-    x.save(); x.beginPath(); x.ellipse(46, 22, 37, 17, 0, 0, 7); x.clip(); x.fillStyle = o ? 'rgba(50,10,40,.6)' : 'rgba(80,100,140,.55)'; for (let i = 0; i < 5; i++) x.fillRect(8, 22 + i * 3.6, 76, 0.8 + i * 0.55); x.restore()
-    x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(36, 12, 14, 3.4, -0.3, 0, 7); x.fill()
-    x.fillStyle = p.col; for (const d of [-1, 1]) for (const k of [0, 1]) { poly(x, [[46 + d * (40 + k * 4), 22], [46 + d * (44 + k * 4), 19], [46 + d * (44 + k * 4), 25]]); x.fill() }
+  sunset(x, o) { // 해 빛깔 크롬 알약: 노랑에서 분홍, 보라로 번지고 아래쪽에 해 줄무늬, 왼쪽에 작은 해
+    glow(x, o ? '#ff5aa0' : '#ffffff', 11)
+    rr(x, 11, 9, 70, 26, 13); x.fillStyle = o ? vg(x, 9, 35, '#fff0a0', '#ffb13b', '#ff4f7a', '#b030d0') : vg(x, 9, 35, '#ffffff', '#e8dcf4', '#a898c8'); x.fill(); noGlow(x)
+    x.strokeStyle = o ? '#ffe9c0' : '#c8b8e0'; x.lineWidth = 2; x.stroke(); shine(x, 9, 22, 0.5)
+    x.fillStyle = o ? 'rgba(50,5,70,.5)' : 'rgba(80,60,120,.4)'; for (let i = 0; i < 3; i++) x.fillRect(30, 23 + i * 4, 44, 1.2 + i * 0.7)
+    x.fillStyle = o ? '#fff6c8' : '#ffffff'; dot(x, 25, 19, 4.6); x.fillStyle = o ? '#ff7a3d' : '#c8b8e0'; dot(x, 25, 19, 2.4)
   },
   mono(x, o) { // 피아노 건반 판: 상아색 몸통 위에 음표. 바깥 레인은 가운데에 검은 건반이 솟아 있다
     glow(x, o ? '#ffffff' : '#9aa3b2', 7)
