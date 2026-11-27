@@ -358,6 +358,7 @@ export const Play = (sm: SceneManager): Scene => {
       drawFx(g, t)
       activeKeys().slice(0, LANES).forEach((k, i) => {
         const on = down.has(i), blue = isBlue(i), x = FIELD_X + i * LANE_W + 4, w = LANE_W - 8, y = JUDGE_Y + 32 + (on ? 2 : 0), h = 60 - (on ? 2 : 0) // 디맥 키처럼 반듯한 네모 건반: 누르면 가라앉으며 빛난다
+        if (on) { const kx = x + w / 2, ky = y + h / 2, rg2 = g.createRadialGradient(kx, ky, 4, kx, ky, w * 1.1); rg2.addColorStop(0, `rgba(${rgbOf(gs.accent)},.55)`); rg2.addColorStop(1, `rgba(${rgbOf(gs.accent)},0)`); g.fillStyle = rg2; g.fillRect(kx - w * 1.1, ky - w * 1.1, w * 2.2, w * 2.2) } // 누른 건반 둘레에 포인트 색 번짐
         const ka = keyArt(gs.id); if (ka) { ka(g, x, y, w, h, on, blue, keyLabel(k), gs, noteColor()); return } // 스틸이 아니면 건반 모양도 스킨이 그린다
         // 디맥 RESPECT V 기본 기어처럼 다이아몬드 모양 키: 평소엔 어두운 청록 테두리, 누르면 안이 켜진다
         const cx = x + w / 2, cy = y + h / 2 + 2, r = Math.min(w, h) / 2 + 8, col = blue ? noteColor() : '#ffffff'

@@ -39,3 +39,14 @@ export function drawAmbient(g: G, k0: GearSkin, x: number, fw: number, jy: numbe
   const now = performance.now(); layer?.(g, x - 4, fw + 8, jy, k0, now); finish(g, x - 4, fw + 8, jy, k0, hit, now)
   g.restore()
 }
+
+// 양옆 기둥에 노트와 같은 광택을 얹는다: 왼쪽 모서리의 하얀 하이라이트, 바깥쪽 그늘, 안쪽 포인트 색 테두리 빛, 위·아래 끝 반사
+export function drawRailGloss(g: G, k0: GearSkin, x: number, fw: number, jy: number, hit: number) {
+  for (const [d, rx] of [[-1, x - 30], [1, x + fw + 4]] as const) {
+    g.save(); g.beginPath(); g.rect(rx, 0, 26, jy + 26); g.clip()
+    const hg = g.createLinearGradient(rx, 0, rx + 26, 0); hg.addColorStop(0, 'rgba(255,255,255,.30)'); hg.addColorStop(0.28, 'rgba(255,255,255,.06)'); hg.addColorStop(0.6, 'rgba(0,0,0,0)'); hg.addColorStop(1, 'rgba(0,0,0,.32)'); g.fillStyle = hg; g.fillRect(rx, 0, 26, jy + 26)
+    const vg2 = g.createLinearGradient(0, 0, 0, jy + 26); vg2.addColorStop(0, 'rgba(0,0,0,.35)'); vg2.addColorStop(0.5, 'rgba(0,0,0,0)'); vg2.addColorStop(1, 'rgba(255,255,255,.12)'); g.fillStyle = vg2; g.fillRect(rx, 0, 26, jy + 26)
+    const ex = d < 0 ? rx + 25 : rx + 1; g.shadowColor = k0.accent; g.shadowBlur = 9 + 8 * hit; g.strokeStyle = k0.accent; g.globalAlpha = 0.7 + 0.3 * hit; g.lineWidth = 2; g.beginPath(); g.moveTo(ex, 0); g.lineTo(ex, jy + 26); g.stroke()
+    g.restore()
+  }
+}

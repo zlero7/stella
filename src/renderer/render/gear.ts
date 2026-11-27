@@ -8,7 +8,7 @@ import { ART3 } from './skinsArt3'
 import { ART4 } from './skinsArt4'
 import { ART5 } from './skinsArt5'
 import { ART6 } from './skinsArt6'
-import { drawAmbient } from './skinsAmbient'
+import { drawAmbient, drawRailGloss } from './skinsAmbient'
 const OWNER_ID = 'zlero' // 제작자 계정은 꾸미기를 조건 없이 전부 쓴다
 
 const img = (src: string) => { const i = new Image(); i.src = src; return i }
@@ -162,7 +162,7 @@ function wing(g: CanvasRenderingContext2D, rx: number, d: number, jy: number, k0
 // 필드 판과 양옆 기둥·램프 (노트 아래에 깔린다)
 export function drawGearBack(g: CanvasRenderingContext2D, x: number, fw: number, jy: number, pa: number, lit: Lit, k0: GearSkin) {
   if (ART[k0.id]) { g.globalAlpha = 0.55; g.fillStyle = k0.dark; g.fillRect(x - 4, 0, fw + 8, 720); g.globalAlpha = 1 // 비치는 영상 색(청록 등)이 스킨 색에 섞이지 않게 먼저 어둡게 깐다
-    ART[k0.id].back(g, x, fw, jy, pa, lit, k0); drawAmbient(g, k0, x, fw, jy, lit.hit); return } // 스틸 말고는 스킨이 틀을 직접 그린다
+    ART[k0.id].back(g, x, fw, jy, pa, lit, k0); drawAmbient(g, k0, x, fw, jy, lit.hit); drawRailGloss(g, k0, x, fw, jy, lit.hit); return } // 스틸 말고는 스킨이 틀을 직접 그린다
   g.fillStyle = `rgba(${k0.field},${pa})`; g.fillRect(x - 4, 0, fw + 8, 720)
   fieldDecor(g, x, fw, jy, k0, styleOf(k0.id).field)
   rail(g, x - 30, -1, jy, k0); rail(g, x + fw + 4, 1, jy, k0)
