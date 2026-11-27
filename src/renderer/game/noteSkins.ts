@@ -48,16 +48,12 @@ export const NOTE_SHAPES: Record<string, Draw> = {
 
 // 노트 그림 한 장: 화면에 찍히는 크기(scale)로 만들어 둔다 (확대해 찍으면 큰 화면에서 가장자리가 계단져 보인다)
 const cache: Record<string, HTMLCanvasElement> = {}
-const PIX = 2 // 도트 한 칸의 화면 픽셀 수
 export function skinSprite(id: string, outer: boolean, color: string, scale: number) {
   const k = Math.max(1, Math.round(scale * 4) / 4), key = `${id}|${outer ? color : 'i'}|${k}`
   let c = cache[key]
   if (!c) {
     c = cache[key] = document.createElement('canvas'); c.width = Math.ceil(92 * k); c.height = Math.ceil(44 * k)
-    // 도트 느낌: 반 크기로 그린 뒤 부드러운 보간 없이 두 배로 키운다
-    const sm = document.createElement('canvas'); sm.width = Math.ceil(c.width / PIX); sm.height = Math.ceil(c.height / PIX)
-    const x = sm.getContext('2d')!; x.scale(sm.width / 92, sm.height / 44); (NOTE_SHAPES[id] ?? NOTE_SHAPES.steel)(x, outer, color)
-    const y = c.getContext('2d')!; y.imageSmoothingEnabled = false; y.drawImage(sm, 0, 0, c.width, c.height)
+    const x = c.getContext('2d')!; x.scale(c.width / 92, c.height / 44); (NOTE_SHAPES[id] ?? NOTE_SHAPES.steel)(x, outer, color)
   }
   return c
 }
