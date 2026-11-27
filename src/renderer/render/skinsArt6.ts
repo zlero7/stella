@@ -60,7 +60,7 @@ export const ART6: Record<string, Art> = {
       g.font = `700 11px Consolas, monospace`; g.textAlign = 'center'
       for (let c = 0; c < 11; c++) {
         const px = x + 8 + c * ((fw - 8) / 10), sp = 60 + 50 * rnd(c), off = (now / sp + rnd(c + 3) * 90) % 22
-        for (let j = 0; j < 22; j++) { const py = j * 22 - 22 + off, a = Math.max(0, 1 - (py / jy)) * 0.5 * (1 - j / 26); if (py < 0) continue; g.fillStyle = j === 0 ? '#e8d8ff' : k0.accent; g.globalAlpha = j === 0 ? 0.8 : 0.08 + a * 0.5; g.fillText('0123456789ABCDEF'[(Math.floor(now / 140) + c * 7 + j * 3 + ((c * j) % 5)) % 16], px, py) }
+        for (let j = 0; j < 22; j++) { const py = j * 22 - 22 + off, a = Math.max(0, 1 - (py / jy)) * 0.5 * (1 - j / 26); if (py < 0) continue; g.fillStyle = j === 0 ? '#e8d8ff' : k0.accent; g.globalAlpha = j === 0 ? 0.9 : 0.16 + a * 0.8; g.fillText('0123456789ABCDEF'[(Math.floor(now / 140) + c * 7 + j * 3 + ((c * j) % 5)) % 16], px, py) }
       }
       g.globalAlpha = 1; g.textAlign = 'left'
       g.strokeStyle = 'rgba(181,140,255,.1)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 3; i++) { const cy = 90 + i * 130; g.moveTo(x - 4, cy); g.lineTo(x + fw + 4, cy) } g.stroke()

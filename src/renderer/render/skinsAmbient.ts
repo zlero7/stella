@@ -16,15 +16,24 @@ const LAYERS: Record<string, Layer> = {
   },
 }
 
-// 공통 마감: 좌우 가장자리를 살짝 어둡게 해 깊이를 주고, 판정선 쪽으로 포인트 색을 번지게 한다
-const finish = (g: G, x0: number, w: number, jy: number, k0: GearSkin) => {
-  const eg = g.createLinearGradient(x0, 0, x0 + w, 0); eg.addColorStop(0, 'rgba(0,0,0,.30)'); eg.addColorStop(0.14, 'rgba(0,0,0,0)'); eg.addColorStop(0.86, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,.30)'); g.fillStyle = eg; g.fillRect(x0, 0, w, jy)
-  const bg = g.createLinearGradient(0, jy - 130, 0, jy); bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, k0.accent); g.globalAlpha = 0.14; g.fillStyle = bg; g.fillRect(x0, jy - 130, w, 130); g.globalAlpha = 1
+// 공통 마감: 모든 스킨의 필드에 같은 유리 질감을 얹는다 (노트와 같은 번짐·광택·테두리 빛)
+const finish = (g: G, x0: number, w: number, jy: number, k0: GearSkin, hit: number, now: number) => {
+  // 멀리(위) 갈수록 어둡게 해 깊이를 주고, 양옆도 살짝 어둡힌다
+  const dg = g.createLinearGradient(0, 0, 0, jy * 0.55); dg.addColorStop(0, 'rgba(0,0,0,.42)'); dg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = dg; g.fillRect(x0, 0, w, jy * 0.55)
+  const eg = g.createLinearGradient(x0, 0, x0 + w, 0); eg.addColorStop(0, 'rgba(0,0,0,.34)'); eg.addColorStop(0.12, 'rgba(0,0,0,0)'); eg.addColorStop(0.88, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,.34)'); g.fillStyle = eg; g.fillRect(x0, 0, w, jy)
+  // 유리 위를 천천히 지나가는 비스듬한 반사광
+  const sx = x0 + ((now / 90) % (w * 3)) - w, sg = g.createLinearGradient(sx, 0, sx + w * 0.5, jy); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,.07)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sg; g.fillRect(x0, 0, w, jy)
+  // 판정선으로 갈수록 포인트 색이 번진다 (칠 때마다 조금 더 세진다)
+  const bg = g.createLinearGradient(0, jy - 170, 0, jy); bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, k0.accent); g.globalAlpha = 0.22 + 0.16 * hit; g.fillStyle = bg; g.fillRect(x0, jy - 170, w, 170); g.globalAlpha = 1
+  // 필드 양쪽 안쪽 테두리: 포인트 색 빛 + 흰 심지
+  g.save(); g.shadowColor = k0.accent; g.shadowBlur = 10 + 8 * hit
+  for (const lx of [x0 + 4, x0 + w - 4]) { g.strokeStyle = k0.accent; g.globalAlpha = 0.5 + 0.3 * hit; g.lineWidth = 2; g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx, jy); g.stroke() }
+  g.restore(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.globalAlpha = 1; for (const lx of [x0 + 4, x0 + w - 4]) { g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx, jy); g.stroke() }
 }
 
-export function drawAmbient(g: G, k0: GearSkin, x: number, fw: number, jy: number) {
-  const layer = LAYERS[k0.id]; if (!layer) return
+export function drawAmbient(g: G, k0: GearSkin, x: number, fw: number, jy: number, hit = 0) {
+  const layer = LAYERS[k0.id]
   g.save(); g.beginPath(); g.rect(x - 4, 0, fw + 8, jy); g.clip()
-  layer(g, x - 4, fw + 8, jy, k0, performance.now()); finish(g, x - 4, fw + 8, jy, k0)
+  const now = performance.now(); layer?.(g, x - 4, fw + 8, jy, k0, now); finish(g, x - 4, fw + 8, jy, k0, hit, now)
   g.restore()
 }
