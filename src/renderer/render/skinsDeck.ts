@@ -14,22 +14,7 @@ export function drawDeck(g: G, x: number, fw: number, jy: number, k0: GearSkin) 
   g.save(); g.beginPath(); g.roundRect(bx, by, bw, bh, 12); const bg = g.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, 'rgba(0,0,0,.65)'); bg.addColorStop(1, 'rgba(0,0,0,.3)'); g.fillStyle = bg; g.fill()
   g.clip(); g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 4; g.beginPath(); g.roundRect(bx, by, bw, bh, 12); g.stroke(); g.restore()
   g.strokeStyle = mix(k0.accent, '#000000', 0.25); g.globalAlpha = 0.55; g.lineWidth = 1.2; g.beginPath(); g.roundRect(bx - 0.5, by - 0.5, bw + 1, bh + 1, 12.5); g.stroke(); g.globalAlpha = 1
-  // 2) 계기판: 재질 판 + 모서리 나사 + 새긴 눈금 + 칩 홈
-  const px = x - 30, py = jy + 110, pw = fw + 60, ph = 720 - py + 6
-  g.save(); g.beginPath(); g.roundRect(px, py, pw, ph, 12); g.clip()
-  const pg = g.createLinearGradient(0, py, 0, py + ph); pg.addColorStop(0, mix(md, lt, 0.25)); pg.addColorStop(0.18, md); pg.addColorStop(1, dk); g.fillStyle = pg; g.fillRect(px, py, pw, ph)
-  if (WOOD.has(k0.id)) { g.strokeStyle = 'rgba(0,0,0,.26)'; g.lineWidth = 1; for (let i = 0; i < 9; i++) { g.beginPath(); for (let t = 0; t <= pw; t += 16) { const yy = py + 8 + i * 12 + Math.sin(t * 0.03 + i * 1.7) * 1.6; if (t) g.lineTo(px + t, yy); else g.moveTo(px + t, yy) } g.stroke() } }
-  else if (STONE.has(k0.id)) { g.fillStyle = 'rgba(120,200,90,.3)'; for (let i = 0; i < 46; i++) { g.beginPath(); g.arc(px + r(i) * pw, py + r(i + 7) * ph, 1 + r(i + 2) * 2.4, 0, 7); g.fill() } g.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 24; i++) g.fillRect(px + r(i + 30) * pw, py + r(i + 40) * ph, 2 + r(i) * 6, 1) }
-  else if (METAL.has(k0.id)) { g.globalAlpha = 0.1; for (let i = 0; i < ph; i += 2) { g.fillStyle = i % 4 ? '#ffffff' : '#000000'; g.fillRect(px, py + i, pw, 1) } g.globalAlpha = 1 }
-  else { g.globalAlpha = 0.14; g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(px, py + 8); g.lineTo(px + pw * 0.5, py + 8); g.lineTo(px + pw * 0.38, py + ph); g.lineTo(px, py + ph); g.closePath(); g.fill(); g.globalAlpha = 1 }
-  // 새긴 눈금: 중앙 위 띠
-  g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1; const mx = x + fw / 2
-  for (let i = -16; i <= 16; i++) { const h = i % 4 === 0 ? 9 : 5; g.beginPath(); g.moveTo(mx + i * 7, py + 14); g.lineTo(mx + i * 7, py + 14 + h); g.stroke() }
-  g.strokeStyle = 'rgba(255,255,255,.22)'; for (let i = -16; i <= 16; i++) { const h = i % 4 === 0 ? 9 : 5; g.beginPath(); g.moveTo(mx + i * 7 + 1, py + 14); g.lineTo(mx + i * 7 + 1, py + 14 + h); g.stroke() }
-  g.restore()
-  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(px + 12, py + 1); g.lineTo(px + pw - 12, py + 1); g.stroke()
-  g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(px + 0.5, py + 0.5, pw - 1, ph - 1, 12); g.stroke()
-  screw(g, px + 11, py + 11, lt, dk); screw(g, px + pw - 11, py + 11, lt, dk)
+  void screw; void r; void WOOD; void STONE; void METAL; void lt; void md; void dk
   // 칩 홈: drawConsoleFront의 칩 자리 네 곳 둘레를 파낸 어두운 홈
   const lx = x + 10, cw = (fw - 20 - 18) / 4, cy = jy + 156
   for (let i = 0; i < 4; i++) {
@@ -37,4 +22,32 @@ export function drawDeck(g: G, x: number, fw: number, jy: number, k0: GearSkin) 
     g.beginPath(); g.roundRect(sx, sy, cw + 10, 42, 9); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 2; g.stroke()
     g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 1; g.beginPath(); g.roundRect(sx + 0.5, sy + 1, cw + 9, 41, 9); g.stroke()
   }
+}
+
+// 콘솔 몸통 재질 덧칠: 스킨이 그린 몸통 모양(알파)에만 입체 조명·재질 무늬·이음매·못을 얹는다 (c는 몸통을 막 그린 임시 캔버스, 좌표는 화면과 같다)
+export function materialOver(c: G, x: number, fw: number, jy: number, k0: GearSkin) {
+  const x0 = x - 110, w = fw + 220, top = jy + 22, h = 720 - top
+  c.save(); c.globalCompositeOperation = 'source-atop'
+  const wood = WOOD.has(k0.id), stone = STONE.has(k0.id)
+  // 조명: 위에서 빛이 떨어져 윗면이 밝고 아래로 어두워진다
+  const lg = c.createLinearGradient(0, top, 0, 720); lg.addColorStop(0, 'rgba(255,255,255,.22)'); lg.addColorStop(0.12, 'rgba(255,255,255,.06)'); lg.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = lg; c.fillRect(x0, top, w, h)
+  const eg = c.createLinearGradient(x0, 0, x0 + w, 0); eg.addColorStop(0, 'rgba(0,0,0,.4)'); eg.addColorStop(0.2, 'rgba(0,0,0,0)'); eg.addColorStop(0.8, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,.4)'); c.fillStyle = eg; c.fillRect(x0, top, w, h)
+  if (wood) { // 널빤지: 이음매 + 나뭇결 + 못
+    for (let i = 0, y = top + 30; y < 720; i++, y += 36) {
+      c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x0, y, w, 1.8); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(x0, y + 1.8, w, 1)
+      c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 1; c.beginPath(); for (let t = 0; t <= w; t += 14) { const yy = y + 10 + Math.sin(t * 0.04 + i * 2.3) * 1.8; if (t) c.lineTo(x0 + t, yy); else c.moveTo(x0 + t, yy) } c.stroke()
+      c.beginPath(); for (let t = 0; t <= w; t += 14) { const yy = y + 22 + Math.sin(t * 0.05 + i * 1.1) * 1.5; if (t) c.lineTo(x0 + t, yy); else c.moveTo(x0 + t, yy) } c.stroke()
+      c.fillStyle = 'rgba(0,0,0,.5)'; for (const nx of [x - 40 + (i % 2) * 8, x + fw + 40 - (i % 2) * 8]) { c.beginPath(); c.arc(nx, y + 18, 1.8, 0, 7); c.fill() }
+    }
+  } else if (stone) {
+    c.fillStyle = 'rgba(120,200,90,.3)'; for (let i = 0; i < 70; i++) { c.beginPath(); c.arc(x0 + r(i) * w, top + r(i + 7) * h, 1 + r(i + 2) * 2.6, 0, 7); c.fill() }
+    c.fillStyle = 'rgba(0,0,0,.3)'; for (let y = top + 40; y < 720; y += 52) c.fillRect(x0, y, w, 1.6)
+  } else { // 금속·유리: 솔질 줄무늬 + 판 이음매 + 리벳
+    c.globalAlpha = 0.1; for (let i = 0; i < h; i += 2) { c.fillStyle = i % 4 ? '#ffffff' : '#000000'; c.fillRect(x0, top + i, w, 1) } c.globalAlpha = 1
+    for (const y of [top + 62, top + 128]) { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x0, y, w, 1.6); c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(x0, y + 1.6, w, 1) }
+    c.fillStyle = 'rgba(255,255,255,.35)'; for (const y of [top + 12, top + 70, top + 136]) for (let rx = x0 + 30; rx < x0 + w; rx += 38) { c.beginPath(); c.arc(rx, y, 1.6, 0, 7); c.fill() }
+  }
+  // 바닥 쪽 포인트 색 빛
+  const rg = c.createRadialGradient(x + fw / 2, 720, 10, x + fw / 2, 720, fw * 0.8); rg.addColorStop(0, k0.accent + '55'); rg.addColorStop(1, k0.accent + '00'); c.fillStyle = rg; c.fillRect(x0, top, w, h)
+  c.restore()
 }
