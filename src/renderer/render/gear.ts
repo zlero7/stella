@@ -168,8 +168,9 @@ function wing(g: CanvasRenderingContext2D, rx: number, d: number, jy: number, k0
 
 // 필드 판과 양옆 기둥·램프 (노트 아래에 깔린다)
 export function drawGearBack(g: CanvasRenderingContext2D, x: number, fw: number, jy: number, pa: number, lit: Lit, k0: GearSkin) {
-  if (ART[k0.id]) { g.globalAlpha = 0.55; g.fillStyle = k0.dark; g.fillRect(x - 4, 0, fw + 8, 720); g.globalAlpha = 1 // 비치는 영상 색(청록 등)이 스킨 색에 섞이지 않게 먼저 어둡게 깐다
-    ART[k0.id].back(g, x, fw, jy, pa, lit, k0); drawAmbient(g, k0, x, fw, jy, lit.hit); drawPillars(g, k0, x, fw, jy, lit.hit); return } // 스틸 말고는 스킨이 틀을 직접 그린다
+  if (ART[k0.id]) { g.globalAlpha = 0.55; g.fillStyle = k0.dark; g.fillRect(x - 4, 0, fw + 8, jy + 30); g.globalAlpha = 1 // 비치는 영상 색(청록 등)이 스킨 색에 섞이지 않게 먼저 어둡게 깐다
+    g.save(); g.beginPath(); g.rect(0, 0, 1280, jy + 30); g.clip() // 기둥·필드는 판정선 아래 콘솔 앞에서 끊는다
+    ART[k0.id].back(g, x, fw, jy, pa, lit, k0); g.restore(); drawAmbient(g, k0, x, fw, jy, lit.hit); drawPillars(g, k0, x, fw, jy, lit.hit); return } // 스틸 말고는 스킨이 틀을 직접 그린다
   g.fillStyle = `rgba(${k0.field},${pa})`; g.fillRect(x - 4, 0, fw + 8, 720)
   fieldDecor(g, x, fw, jy, k0, styleOf(k0.id).field)
   rail(g, x - 30, -1, jy, k0); rail(g, x + fw + 4, 1, jy, k0)
@@ -180,7 +181,7 @@ export function drawGearBack(g: CanvasRenderingContext2D, x: number, fw: number,
 
 // 판정선 아래 콘솔의 몸통·스피커·선반·치비 캐릭터 (노트와 이펙트 위, 건반 아래)
 export function drawConsoleBack(g: CanvasRenderingContext2D, x: number, fw: number, jy: number, diffCol: string, chibi: boolean, k0: GearSkin) {
-  if (ART[k0.id]) { ART[k0.id].consoleBack(g, x, fw, jy, diffCol, chibi, k0); g.save(); g.shadowColor = k0.accent; g.shadowBlur = 10; g.strokeStyle = k0.accent; g.globalAlpha = 0.75; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 34, jy + 27); g.lineTo(x + fw + 34, jy + 27); g.stroke(); g.restore(); drawDeck(g, x, fw, jy, k0); return } // 콘솔 윗선: 포인트 색 빛 줄 + 건반 받침·계기판
+  if (ART[k0.id]) { g.save(); g.beginPath(); g.rect(0, 0, 1280, jy + 104); g.clip(); ART[k0.id].consoleBack(g, x, fw, jy, diffCol, chibi, k0); g.restore(); g.save(); g.shadowColor = k0.accent; g.shadowBlur = 10; g.strokeStyle = k0.accent; g.globalAlpha = 0.75; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 34, jy + 27); g.lineTo(x + fw + 34, jy + 27); g.stroke(); g.restore(); drawDeck(g, x, fw, jy, k0); return } // 콘솔 윗선: 포인트 색 빛 줄 + 건반 받침·계기판
   const top = jy + 22
   const ins = styleOf(k0.id).cut, drop = Math.round(ins * 1.6) // 윗모서리를 깎는 정도는 스킨마다 다르다
   g.beginPath(); g.moveTo(x - 64 + ins, top); g.lineTo(x + fw + 64 - ins, top); g.lineTo(x + fw + 64, top + drop); g.lineTo(x + fw + 64, 720); g.lineTo(x - 64, 720); g.lineTo(x - 64, top + drop); g.closePath()
@@ -224,7 +225,7 @@ export interface Panel { score: number; scroll: number; mult: number; hp: number
 // 건반 아래: 칩 네 개(속도·콤보 배율·체력·정확도). 점수는 화면 위 큰 글자가 보여 주므로 여기선 뺐다. 건반은 Play가 그린다
 export function drawConsoleFront(g: CanvasRenderingContext2D, x: number, fw: number, jy: number, p: Panel, k0: GearSkin) {
   const lx = x + 10, lw = fw - 20, chipP = ART[k0.id]?.chip ?? rr6
-  const cw = (lw - 18) / 4, cy = jy + 156
+  const cw = (lw - 18) / 4, cy = jy + 118
   const chips: [string, string, string, string][] = [
     ['SPEED', p.scroll.toFixed(1), k0.chips[0], mix(k0.chips[0], '#000000', 0.4)],
     ['COMBO', `x${p.mult.toFixed(2)}`, k0.chips[1], mix(k0.chips[1], '#000000', 0.4)],
