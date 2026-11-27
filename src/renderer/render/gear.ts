@@ -173,7 +173,7 @@ export function drawGearBack(g: CanvasRenderingContext2D, x: number, fw: number,
 
 // 판정선 아래 콘솔의 몸통·스피커·선반·치비 캐릭터 (노트와 이펙트 위, 건반 아래)
 export function drawConsoleBack(g: CanvasRenderingContext2D, x: number, fw: number, jy: number, diffCol: string, chibi: boolean, k0: GearSkin) {
-  if (ART[k0.id]) return ART[k0.id].consoleBack(g, x, fw, jy, diffCol, chibi, k0)
+  if (ART[k0.id]) { ART[k0.id].consoleBack(g, x, fw, jy, diffCol, chibi, k0); g.save(); g.shadowColor = k0.accent; g.shadowBlur = 10; g.strokeStyle = k0.accent; g.globalAlpha = 0.75; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 34, jy + 27); g.lineTo(x + fw + 34, jy + 27); g.stroke(); g.restore(); return } // 콘솔 윗선: 포인트 색 빛 줄
   const top = jy + 22
   const ins = styleOf(k0.id).cut, drop = Math.round(ins * 1.6) // 윗모서리를 깎는 정도는 스킨마다 다르다
   g.beginPath(); g.moveTo(x - 64 + ins, top); g.lineTo(x + fw + 64 - ins, top); g.lineTo(x + fw + 64, top + drop); g.lineTo(x + fw + 64, 720); g.lineTo(x - 64, 720); g.lineTo(x - 64, top + drop); g.closePath()
@@ -204,7 +204,14 @@ const dotPattern = (g: CanvasRenderingContext2D) => {
   return (dots = g.createPattern(c, 'repeat')!)
 }
 
-export const keyArt = (id: string) => ART[id]?.key // 스틸이 아니면 건반도 스킨이 그린다
+const ROUND_KEYS = new Set(['ocean', 'cosmos', 'clockwork', 'arcade', 'dancheong'])
+// 건반 윗면 광택: 둥근 건반은 원 안에, 나머지는 윗반쪽에 하얀 빛을 얹는다 (노트의 윗면 광택과 같은 질감)
+const keyGloss = (g: CanvasRenderingContext2D, id: string, x: number, y: number, w: number, h: number, on: boolean) => {
+  g.save(); g.beginPath()
+  if (ROUND_KEYS.has(id)) { const r = Math.min(w, h) / 2 - 4; g.arc(x + w / 2, y + h / 2, r, 0, 7) } else g.roundRect(x + 3, y + 3, w - 6, h - 6, 7)
+  g.clip(); const k = g.createLinearGradient(0, y, 0, y + h); k.addColorStop(0, `rgba(255,255,255,${on ? 0.18 : 0.3})`); k.addColorStop(0.5, 'rgba(255,255,255,0)'); k.addColorStop(1, 'rgba(0,0,0,.18)'); g.fillStyle = k; g.fillRect(x, y, w, h); g.restore()
+}
+export const keyArt = (id: string) => { const f = ART[id]?.key; return f && ((g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, on: boolean, ...r: any[]) => { (f as (...a: any[]) => void)(g, x, y, w, h, on, ...r); keyGloss(g, id, x, y, w, h, on) }) } // 스틸이 아니면 건반도 스킨이 그린다
 const rr6: PathFn = (g, x, y, w, h) => { g.beginPath(); g.roundRect(x, y, w, h, 6) }
 export interface Panel { score: number; scroll: number; mult: number; hp: number; hpLow: boolean; acc: number }
 // 건반 아래: 칩 네 개(속도·콤보 배율·체력·정확도). 점수는 화면 위 큰 글자가 보여 주므로 여기선 뺐다. 건반은 Play가 그린다
