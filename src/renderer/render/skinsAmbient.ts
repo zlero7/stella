@@ -1,6 +1,6 @@
 // 필드 안 분위기 층: 레인 바탕 위, 노트 아래에 깔린다. 스킨마다 다른 움직이는 배경 (별가루·반딧불·불씨·오로라…)과 공통 마감(가장자리 어둡힘·판정선 쪽 번짐)
 // gear.ts의 drawGearBack이 틀을 그린 뒤 부른다. 새로 그린 코스모스·태엽·캔디·단청은 틀 안에서 직접 그려서 여기 없다
-import type { GearSkin } from './gear'
+import { mix, type GearSkin } from './gear'
 
 type G = CanvasRenderingContext2D
 const rnd = (i: number) => ((i * 7919 + 13) % 97) / 97
@@ -22,7 +22,7 @@ const finish = (g: G, x0: number, w: number, jy: number, k0: GearSkin, hit: numb
   const dg = g.createLinearGradient(0, 0, 0, jy * 0.55); dg.addColorStop(0, 'rgba(0,0,0,.42)'); dg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = dg; g.fillRect(x0, 0, w, jy * 0.55)
   const eg = g.createLinearGradient(x0, 0, x0 + w, 0); eg.addColorStop(0, 'rgba(0,0,0,.34)'); eg.addColorStop(0.12, 'rgba(0,0,0,0)'); eg.addColorStop(0.88, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,.34)'); g.fillStyle = eg; g.fillRect(x0, 0, w, jy)
   // 스킨의 중간색으로 필드 아래쪽을 물들여 회색빛 탁함을 없앤다
-  const mc = k0.mid, tg = g.createLinearGradient(0, jy * 0.2, 0, jy); tg.addColorStop(0, 'rgba(0,0,0,0)'); tg.addColorStop(1, mc); g.globalAlpha = 0.5; g.fillStyle = tg; g.fillRect(x0, jy * 0.2, w, jy * 0.8); g.globalAlpha = 1
+  const mc = mix(k0.mid, k0.dark, 0.35), tg = g.createLinearGradient(0, jy * 0.2, 0, jy); tg.addColorStop(0, 'rgba(0,0,0,0)'); tg.addColorStop(1, mc); g.globalAlpha = 0.45; g.fillStyle = tg; g.fillRect(x0, jy * 0.2, w, jy * 0.8); g.globalAlpha = 1
   // 유리 위를 천천히 지나가는 비스듬한 반사광
   const sx = x0 + ((now / 90) % (w * 3)) - w, sg = g.createLinearGradient(sx, 0, sx + w * 0.5, jy); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,.07)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sg; g.fillRect(x0, 0, w, jy)
   // 판정선으로 갈수록 포인트 색이 번진다 (칠 때마다 조금 더 세진다)
