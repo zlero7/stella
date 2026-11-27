@@ -375,10 +375,10 @@ export const Play = (sm: SceneManager): Scene => {
       // 체력 게이지: 기어 양옆 틀 안의 세로 막대 두 줄. 가득 → 하늘색, 절반 아래 → 금색, 25% 아래 → 깜빡이는 빨강
       dispHp += (sk.hp - dispHp) * 0.2
       const hy = 90, hh = JUDGE_Y - hy, fillH = (hh * dispHp) / 100
-      g.fillStyle = dispHp > 50 ? CYAN : dispHp > 25 ? AMBER : (Math.floor(performance.now() / 160) % 2 ? '#ff5a6e' : '#ff9aa6')
+      g.fillStyle = dispHp > 50 ? gs.accent : dispHp > 25 ? AMBER : (Math.floor(performance.now() / 160) % 2 ? '#ff5a6e' : '#ff9aa6')
       for (const gx of [FIELD_X - 21, FIELD_X + fw + 13]) {
         g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(gx, hy, 8, hh)
-        g.fillStyle = dispHp > 50 ? CYAN : dispHp > 25 ? AMBER : (Math.floor(performance.now() / 160) % 2 ? '#ff5a6e' : '#ff9aa6')
+        g.fillStyle = dispHp > 50 ? gs.accent : dispHp > 25 ? AMBER : (Math.floor(performance.now() / 160) % 2 ? '#ff5a6e' : '#ff9aa6')
         g.fillRect(gx, hy + hh - fillH, 8, fillH)
         g.fillStyle = 'rgba(4,9,24,.9)'; for (const q of [0.25, 0.5, 0.75]) g.fillRect(gx, hy + hh * q, 8, 1.5) // 눈금
       }

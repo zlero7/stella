@@ -21,10 +21,12 @@ const finish = (g: G, x0: number, w: number, jy: number, k0: GearSkin, hit: numb
   // 멀리(위) 갈수록 어둡게 해 깊이를 주고, 양옆도 살짝 어둡힌다
   const dg = g.createLinearGradient(0, 0, 0, jy * 0.55); dg.addColorStop(0, 'rgba(0,0,0,.42)'); dg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = dg; g.fillRect(x0, 0, w, jy * 0.55)
   const eg = g.createLinearGradient(x0, 0, x0 + w, 0); eg.addColorStop(0, 'rgba(0,0,0,.34)'); eg.addColorStop(0.12, 'rgba(0,0,0,0)'); eg.addColorStop(0.88, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,.34)'); g.fillStyle = eg; g.fillRect(x0, 0, w, jy)
+  // 스킨의 중간색으로 필드 아래쪽을 물들여 회색빛 탁함을 없앤다
+  const mc = k0.mid, tg = g.createLinearGradient(0, jy * 0.2, 0, jy); tg.addColorStop(0, 'rgba(0,0,0,0)'); tg.addColorStop(1, mc); g.globalAlpha = 0.5; g.fillStyle = tg; g.fillRect(x0, jy * 0.2, w, jy * 0.8); g.globalAlpha = 1
   // 유리 위를 천천히 지나가는 비스듬한 반사광
   const sx = x0 + ((now / 90) % (w * 3)) - w, sg = g.createLinearGradient(sx, 0, sx + w * 0.5, jy); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,.07)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sg; g.fillRect(x0, 0, w, jy)
   // 판정선으로 갈수록 포인트 색이 번진다 (칠 때마다 조금 더 세진다)
-  const bg = g.createLinearGradient(0, jy - 170, 0, jy); bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, k0.accent); g.globalAlpha = 0.22 + 0.16 * hit; g.fillStyle = bg; g.fillRect(x0, jy - 170, w, 170); g.globalAlpha = 1
+  const bg = g.createLinearGradient(0, jy - 170, 0, jy); bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, k0.accent); g.globalAlpha = 0.3 + 0.18 * hit; g.fillStyle = bg; g.fillRect(x0, jy - 170, w, 170); g.globalAlpha = 1
   // 필드 양쪽 안쪽 테두리: 포인트 색 빛 + 흰 심지
   g.save(); g.shadowColor = k0.accent; g.shadowBlur = 10 + 8 * hit
   for (const lx of [x0 + 4, x0 + w - 4]) { g.strokeStyle = k0.accent; g.globalAlpha = 0.5 + 0.3 * hit; g.lineWidth = 2; g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx, jy); g.stroke() }
