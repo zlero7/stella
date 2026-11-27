@@ -75,14 +75,22 @@ export const ART5: Record<string, Art> = {
       g.fillStyle = vg(g, top - 6, top + 14, '#e8b890', '#7a4a30'); g.beginPath(); g.roundRect(x - 84, top - 6, fw + 168, 20, 10); g.fill(); g.strokeStyle = '#3a1a14'; g.lineWidth = 1.5; g.stroke()
       for (const lx of [x - 60, x + fw + 60]) { const sw = Math.sin(now / 1300 + lx) * 0.05; g.save(); g.translate(lx, top - 8); g.rotate(sw); glowAt(g, 0, -24, 40, '255,150,160', 0.4); g.fillStyle = '#2a1414'; g.fillRect(-2, -10, 4, 14); g.fillStyle = vg(g, -44, -10, '#ff9aa8', '#d04a68'); g.beginPath(); g.ellipse(0, -26, 12, 17, 0, 0, 7); g.fill(); g.fillStyle = '#2a1414'; g.fillRect(-6, -45, 12, 4); g.restore() }
     },
-    key(g, x, y, w, h, on, blue, label, k0) {
-      const cx = x + w / 2, cy = y + h / 2 + (on ? 1 : 0)
-      if (on) { g.save(); g.shadowColor = k0.accent; g.shadowBlur = 20 }
-      g.beginPath(); g.roundRect(x + 2, cy - h / 2 + 2, w - 4, h - 4, 18); g.fillStyle = on ? vg(g, y, y + h, '#ffffff', '#ff8fb8') : vg(g, y, y + h, blue ? '#ffc0d8' : '#fff0f6', blue ? '#e8709a' : '#f0b8cc'); g.fill(); if (on) g.restore()
-      g.strokeStyle = 'rgba(160,50,90,.6)'; g.lineWidth = 1.6; g.beginPath(); g.roundRect(x + 2, cy - h / 2 + 2, w - 4, h - 4, 18); g.stroke()
-      g.fillStyle = 'rgba(255,120,160,.28)'; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 - Math.PI / 2; g.beginPath(); g.ellipse(cx + Math.cos(a) * 11, cy + Math.sin(a) * 11, 8, 4, a, 0, 7); g.fill() }
-      g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(cx - w * 0.2, cy - h * 0.32, w * 0.2, h * 0.07, -0.2, 0, 7); g.fill()
-      lab(g, x, y + (on ? 1 : 0), w, h, label, '#6a1a3a')
+    key(g, x, y, w, h, on, blue, label, k0) { // 벚꽃 한 송이: 끝이 갈라진 꽃잎 다섯 장, 가운데 흰 원에 글자
+      const cx = x + w / 2, cy = y + h / 2 + (on ? 1.5 : 0), R = Math.min(w, h) / 2 + 3
+      g.save(); g.translate(cx, cy); g.rotate(-Math.PI / 2)
+      if (on) { g.shadowColor = k0.accent; g.shadowBlur = 22 }
+      for (let i = 0; i < 5; i++) {
+        g.save(); g.rotate((i / 5) * Math.PI * 2)
+        g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(R * 0.25, -R * 0.55, R * 0.88, -R * 0.52, R, -R * 0.17); g.quadraticCurveTo(R * 0.88, 0, R, R * 0.17); g.bezierCurveTo(R * 0.88, R * 0.52, R * 0.25, R * 0.55, 0, 0); g.closePath()
+        const pg = g.createRadialGradient(0, 0, 0, 0, 0, R); pg.addColorStop(0, on ? '#ff6f9e' : blue ? '#e8508a' : '#f06a98'); pg.addColorStop(0.55, on ? '#ffd0e0' : blue ? '#ffa6c6' : '#ffc0d6'); pg.addColorStop(1, '#ffffff')
+        g.fillStyle = pg; g.fill(); g.shadowBlur = 0; g.strokeStyle = 'rgba(170,60,100,.55)'; g.lineWidth = 1.2; g.stroke()
+        g.strokeStyle = 'rgba(200,80,120,.28)'; g.lineWidth = 1; g.beginPath(); g.moveTo(R * 0.3, 0); g.lineTo(R * 0.85, 0); g.stroke() // 꽃잎 가운데 결
+        g.restore()
+      }
+      g.restore()
+      g.fillStyle = '#fff8fb'; g.beginPath(); g.arc(cx, cy, 13, 0, 7); g.fill(); g.strokeStyle = 'rgba(200,80,120,.5)'; g.lineWidth = 1.2; g.stroke()
+      g.fillStyle = '#ff9ec0'; for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.beginPath(); g.arc(cx + Math.cos(a) * 16.5, cy + Math.sin(a) * 16.5, 1.1, 0, 7); g.fill() } // 수술 점
+      lab(g, x, y + (on ? 1.5 : 0), w, h, label, '#8a1a4a')
     },
     lcd: rr(12), chip: rr(12)
   },

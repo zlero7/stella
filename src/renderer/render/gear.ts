@@ -204,7 +204,7 @@ const dotPattern = (g: CanvasRenderingContext2D) => {
   return (dots = g.createPattern(c, 'repeat')!)
 }
 
-const ROUND_KEYS = new Set(['ocean', 'cosmos', 'clockwork', 'arcade', 'dancheong'])
+const ROUND_KEYS = new Set(['sakura', 'ocean', 'cosmos', 'clockwork', 'arcade', 'dancheong'])
 // 건반 윗면 광택: 둥근 건반은 원 안에, 나머지는 윗반쪽에 하얀 빛을 얹는다 (노트의 윗면 광택과 같은 질감)
 const keyGloss = (g: CanvasRenderingContext2D, id: string, x: number, y: number, w: number, h: number, on: boolean) => {
   g.save(); g.beginPath()
