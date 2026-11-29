@@ -24,6 +24,11 @@ export function drawDeck(g: G, x: number, fw: number, jy: number, k0: GearSkin) 
   g.save(); g.font = '800 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) (g as any).letterSpacing = '5px'
   g.fillStyle = 'rgba(0,0,0,.6)'; g.fillText('STELLA', cx + 2.5, py + 17.5); g.shadowColor = k0.accent; g.shadowBlur = 8; g.fillStyle = k0.accent; g.fillText('STELLA', cx + 2.5, py + 16); g.restore()
   void r; void WOOD; void STONE; void METAL
+  // 4) 바닥 쟁반: 칩 네 곳을 한 판으로 묶는 솟은 테두리 판 (모서리 나사 + 포인트 색 아래 빛줄)
+  { const tx = x - 6, ty = jy + 146, tw = fw + 12, th = 62
+    g.beginPath(); g.roundRect(tx, ty, tw, th, 12); const tg = g.createLinearGradient(0, ty, 0, ty + th); tg.addColorStop(0, 'rgba(255,255,255,.14)'); tg.addColorStop(0.2, 'rgba(0,0,0,.18)'); tg.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = tg; g.fill()
+    g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1; g.beginPath(); g.roundRect(tx + 1, ty + 1, tw - 2, th - 2, 11); g.stroke()
+    for (const [sx, sy] of [[tx + 8, ty + 8], [tx + tw - 8, ty + 8], [tx + 8, ty + th - 8], [tx + tw - 8, ty + th - 8]]) screw(g, sx, sy, lt, dk) }
   // 칩 홈: drawConsoleFront의 칩 자리 네 곳 둘레를 파낸 어두운 홈
   const lx = x + 10, cw = (fw - 20 - 18) / 4, cy = jy + 156
   for (let i = 0; i < 4; i++) {
@@ -80,4 +85,14 @@ export function drawBody(c: G, x: number, fw: number, jy: number, k0: GearSkin) 
     c.save(); c.shadowColor = k0.accent; c.shadowBlur = 10; c.strokeStyle = k0.accent; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(ex + d * 4, top + 28); c.lineTo(d < 0 ? WL : WR, top + 58); c.stroke(); c.restore()
   }
   body(); c.strokeStyle = mix(k0.mid, k0.light, 0.4); c.lineWidth = 1.5; c.stroke()
+}
+
+// 콘솔 맨 아래 받침: 바닥을 따라 흐르는 밝은 모서리 띠 + 포인트 색 빛줄 + 날개 아래 발
+export function drawBase(g: G, x: number, fw: number, jy: number, k0: GearSkin) {
+  const lt = mix(k0.light, '#ffffff', 0.2), md = mix(k0.mid, k0.accent, 0.16), dk = mix(k0.dark, '#000000', 0.3)
+  const bx = x - 100, bw = fw + 200, by = 704
+  const bg = g.createLinearGradient(0, by, 0, 720); bg.addColorStop(0, lt); bg.addColorStop(0.25, md); bg.addColorStop(1, dk); g.fillStyle = bg; g.fillRect(bx, by, bw, 16)
+  g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(bx, by, bw, 1.5); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(bx, by + 1.5, bw, 1.5)
+  g.save(); g.shadowColor = k0.accent; g.shadowBlur = 8; g.strokeStyle = k0.accent; g.globalAlpha = 0.8; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 20, by + 9); g.lineTo(x + fw + 20, by + 9); g.stroke(); g.restore()
+  for (const d of [-1, 1]) { const fx = d < 0 ? bx : bx + bw - 44; g.fillStyle = dk; g.fillRect(fx, by - 22, 44, 38); g.fillStyle = md; g.fillRect(fx + 2, by - 20, 40, 5); g.fillStyle = 'rgba(0,0,0,.4)'; for (let i = 0; i < 3; i++) g.fillRect(fx + 8, by - 10 + i * 6, 28, 2) }
 }

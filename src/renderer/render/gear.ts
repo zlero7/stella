@@ -10,7 +10,7 @@ import { ART5 } from './skinsArt5'
 import { ART6 } from './skinsArt6'
 import { drawAmbient } from './skinsAmbient'
 import { drawPillars } from './skinsPillars'
-import { drawBody, drawDeck, materialOver } from './skinsDeck'
+import { drawBase, drawBody, drawDeck, materialOver } from './skinsDeck'
 let conCv: HTMLCanvasElement | undefined
 import { ART7 } from './skinsArt7'
 import { KEYS } from './skinsKeys'
@@ -184,7 +184,7 @@ export function drawConsoleBack(g: CanvasRenderingContext2D, x: number, fw: numb
   if (ART[k0.id]) {
     const cv = (conCv ??= document.createElement('canvas')), c = cv.getContext('2d')!; cv.width = 1280; cv.height = 720 - jy // 몸통을 임시 캔버스에 그려 그 모양에만 재질을 덧칠한다
     c.setTransform(1, 0, 0, 1, 0, -jy); c.clearRect(0, jy, 1280, 720 - jy); (k0.id === 'sunset' ? ART[k0.id].consoleBack(c, x, fw, jy, diffCol, chibi, k0) : drawBody(c, x, fw, jy, k0)); materialOver(c, x, fw, jy, k0); c.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(cv, 0, jy)
-    g.save(); g.shadowColor = k0.accent; g.shadowBlur = 10; g.strokeStyle = k0.accent; g.globalAlpha = 0.75; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 34, jy + 27); g.lineTo(x + fw + 34, jy + 27); g.stroke(); g.restore(); drawDeck(g, x, fw, jy, k0); return } // 콘솔 윗선: 포인트 색 빛 줄 + 건반 받침·계기판
+    g.save(); g.shadowColor = k0.accent; g.shadowBlur = 10; g.strokeStyle = k0.accent; g.globalAlpha = 0.75; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 34, jy + 27); g.lineTo(x + fw + 34, jy + 27); g.stroke(); g.restore(); drawDeck(g, x, fw, jy, k0); drawBase(g, x, fw, jy, k0); return } // 콘솔 윗선: 포인트 색 빛 줄 + 건반 받침·계기판
   const top = jy + 22
   const ins = styleOf(k0.id).cut, drop = Math.round(ins * 1.6) // 윗모서리를 깎는 정도는 스킨마다 다르다
   g.beginPath(); g.moveTo(x - 64 + ins, top); g.lineTo(x + fw + 64 - ins, top); g.lineTo(x + fw + 64, top + drop); g.lineTo(x + fw + 64, 720); g.lineTo(x - 64, 720); g.lineTo(x - 64, top + drop); g.closePath()
