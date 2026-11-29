@@ -14,7 +14,16 @@ export function drawDeck(g: G, x: number, fw: number, jy: number, k0: GearSkin) 
   g.save(); g.beginPath(); g.roundRect(bx, by, bw, bh, 12); const bg = g.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, 'rgba(0,0,0,.65)'); bg.addColorStop(1, 'rgba(0,0,0,.3)'); g.fillStyle = bg; g.fill()
   g.clip(); g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 4; g.beginPath(); g.roundRect(bx, by, bw, bh, 12); g.stroke(); g.restore()
   g.strokeStyle = mix(k0.accent, '#000000', 0.25); g.globalAlpha = 0.55; g.lineWidth = 1.2; g.beginPath(); g.roundRect(bx - 0.5, by - 0.5, bw + 1, bh + 1, 12.5); g.stroke(); g.globalAlpha = 1
-  void screw; void r; void WOOD; void STONE; void METAL; void lt; void md; void dk
+  // 2) 윗턱: 콘솔 윗면 가장자리의 비스듬한 면 (빛 받는 선 + 그늘)
+  const lip = g.createLinearGradient(0, jy + 22, 0, jy + 29); lip.addColorStop(0, 'rgba(255,255,255,.4)'); lip.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = lip; g.fillRect(x - 30, jy + 22, fw + 60, 7)
+  // 3) 이름판: 건반 받침과 칩 사이 가운데, 나사 두 개로 고정된 파인 판에 포인트 색 글자
+  const cx = x + fw / 2, pw = Math.min(150, fw - 40), px = cx - pw / 2, py = jy + 108
+  g.beginPath(); g.roundRect(px, py, pw, 32, 7); const pg = g.createLinearGradient(0, py, 0, py + 32); pg.addColorStop(0, md); pg.addColorStop(1, dk); g.fillStyle = pg; g.fill()
+  g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1.5; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.beginPath(); g.roundRect(px + 1, py + 1, pw - 2, 30, 6); g.stroke()
+  screw(g, px + 9, py + 16, lt, dk); screw(g, px + pw - 9, py + 16, lt, dk)
+  g.save(); g.font = '800 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) (g as any).letterSpacing = '5px'
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillText('STELLA', cx + 2.5, py + 17.5); g.shadowColor = k0.accent; g.shadowBlur = 8; g.fillStyle = k0.accent; g.fillText('STELLA', cx + 2.5, py + 16); g.restore()
+  void r; void WOOD; void STONE; void METAL
   // 칩 홈: drawConsoleFront의 칩 자리 네 곳 둘레를 파낸 어두운 홈
   const lx = x + 10, cw = (fw - 20 - 18) / 4, cy = jy + 156
   for (let i = 0; i < 4; i++) {
