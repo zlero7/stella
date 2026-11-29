@@ -60,3 +60,24 @@ export function materialOver(c: G, x: number, fw: number, jy: number, k0: GearSk
   const rg = c.createRadialGradient(x + fw / 2, 720, 10, x + fw / 2, 720, fw * 0.8); rg.addColorStop(0, k0.accent + '55'); rg.addColorStop(1, k0.accent + '00'); c.fillStyle = rg; c.fillRect(x0, top, w, h)
   c.restore()
 }
+
+// 새 콘솔 몸통: 가운데는 건반이 놓인 솟은 판, 양옆은 비스듬히 내려가는 날개판(환기구 + 포인트 색 빛줄). 모든 스킨이 같은 짜임에 색·재질만 다르다
+export function drawBody(c: G, x: number, fw: number, jy: number, k0: GearSkin) {
+  const top = jy + 22, L = x - 30, R = x + fw + 30, WL = x - 100, WR = x + fw + 100
+  const hi = mix(k0.mid, k0.light, 0.3), lo = mix(k0.dark, '#000000', 0.35)
+  const body = (): void => { c.beginPath(); c.moveTo(L, top); c.lineTo(R, top); c.lineTo(R, top + 26); c.lineTo(WR, top + 58); c.lineTo(WR, 720); c.lineTo(WL, 720); c.lineTo(WL, top + 58); c.lineTo(L, top + 26); c.closePath() }
+  // 날개 + 바닥 (어두운 아랫판)
+  body(); const bg = c.createLinearGradient(0, top, 0, 720); bg.addColorStop(0, mix(k0.mid, k0.dark, 0.3)); bg.addColorStop(1, lo); c.fillStyle = bg; c.fill()
+  // 가운데 솟은 판: 건반 폭보다 넓고 아래로 갈수록 좁아지는 사다리꼴
+  c.beginPath(); c.moveTo(L, top); c.lineTo(R, top); c.lineTo(R + 10, 720); c.lineTo(L - 10, 720); c.closePath()
+  const cg = c.createLinearGradient(0, top, 0, 720); cg.addColorStop(0, hi); cg.addColorStop(0.35, k0.mid); cg.addColorStop(1, mix(k0.dark, k0.mid, 0.25)); c.fillStyle = cg; c.fill()
+  c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 3; c.stroke(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(L + 2, top + 1.5); c.lineTo(R - 2, top + 1.5); c.stroke()
+  // 날개 환기구: 비스듬한 틈 네 줄
+  for (const d of [-1, 1]) {
+    const ex = d < 0 ? L : R
+    for (let i = 0; i < 4; i++) { const sx = ex + d * (20 + i * 15); c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.moveTo(sx, top + 78); c.lineTo(sx + d * 9, top + 78); c.lineTo(sx + d * 9 + d * 10, top + 150); c.lineTo(sx + d * 10, top + 150); c.closePath(); c.fill() }
+    // 날개 윗모서리 포인트 색 빛줄
+    c.save(); c.shadowColor = k0.accent; c.shadowBlur = 10; c.strokeStyle = k0.accent; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(ex + d * 4, top + 28); c.lineTo(d < 0 ? WL : WR, top + 58); c.stroke(); c.restore()
+  }
+  body(); c.strokeStyle = mix(k0.mid, k0.light, 0.4); c.lineWidth = 1.5; c.stroke()
+}
