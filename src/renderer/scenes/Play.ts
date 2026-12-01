@@ -51,6 +51,24 @@ function blurred(g: CanvasRenderingContext2D, src: CanvasImageSource, sw: number
   g.fillStyle = `rgba(5,12,34,${1 - settings.bgBright / 100})`; g.fillRect(0, 0, 1280, 720) // 설정의 배경 밝기
 }
 
+// 흐린 배경 캐시: 영상은 초당 20~30장만 바뀌는데 프레임마다 블러 필터로 다시 흐리면 FPS가 높을수록 낭비가 크다(수직 동기화를 끄면 특히).
+// 영상은 최대 초당 30번만(그림은 바뀔 때만) 1280x720 판에 흐려 두고, 매 프레임은 그 판을 붙이기만 한다
+const bgCv = document.createElement('canvas'); bgCv.width = 1280; bgCv.height = 720
+const bgG = bgCv.getContext('2d')!
+let bgSrc: CanvasImageSource | undefined, bgAt = 0 // bgSrc: 마지막으로 흐려 둔 원본, bgAt: 그때의 시각(ms)
+function blurredCached(g: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, isVideo: boolean) {
+  const now = performance.now()
+  if (bgSrc !== src || (isVideo && now - bgAt >= 33)) {
+    const k = Math.max(1280 / sw, 720 / sh) * 1.03
+    bgG.imageSmoothingEnabled = true; bgG.imageSmoothingQuality = (['low', 'medium', 'high'] as const)[settings.aa] ?? 'high'
+    bgG.clearRect(0, 0, 1280, 720); bgG.filter = 'blur(3px)'
+    bgG.drawImage(src, (1280 - sw * k) / 2, (720 - sh * k) / 2, sw * k, sh * k); bgG.filter = 'none'
+    bgSrc = src; bgAt = now
+  }
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = (['low', 'medium', 'high'] as const)[settings.aa] ?? 'high'
+  g.drawImage(bgCv, 0, 0, 1280, 720)
+  g.fillStyle = `rgba(5,12,34,${1 - settings.bgBright / 100})`; g.fillRect(0, 0, 1280, 720) // 설정의 배경 밝기
+}
 // 채보도 음원도 없을 때 쓰는 데모 노트
 const demoNotes = (): Note[] =>
   Array.from({ length: 48 }, (_, i): Note => ({ time: 1 + i * 0.4, lane: (i * 3 + (i >> 2)) % LANES, ...(i % 9 === 8 ? { duration: 0.8 } : {}) }))
@@ -161,7 +179,7 @@ export const Play = (sm: SceneManager): Scene => {
       const raw = await window.api.readFile(song.dir, song.meta.audio)
       // decodeAudioData가 버퍼를 가져가므로 영상용 Blob을 먼저 만든다
       const v = settings.bg && song.meta.video === song.meta.audio ? document.createElement('video') : undefined
-      if (v) { v.muted = true; v.src = URL.createObjectURL(new Blob([raw], { type: 'video/mp4' })); if (my === token) video = v; else URL.revokeObjectURL(v.src) }
+      if (v) { v.muted = true; v.src = URL.createObjectURL(new Blob([raw], { type: 'video/mp4' })); if (my === token) { video = v; bgSrc = undefined } else URL.revokeObjectURL(v.src) }
       buf = await clock.decode(raw)
     } catch { /* 음원 없음 */ }
     audioBuf = buf
@@ -266,8 +284,8 @@ export const Play = (sm: SceneManager): Scene => {
       const t = dying ? dieTime(performance.now()) : clock.songTime, speed = settings.scroll * BASE_PX
       g.fillStyle = '#02050d'; g.fillRect(0, 0, 1280, 720) // 바닥을 먼저 칠한다: 배경 영상이 아직 첫 장면을 못 그렸을 때 앞 화면(로딩)이 비쳐 보이지 않게
       if (!settings.bg) drawBg(g) // 배경 끄기: 곡 영상·표지 없이 하늘 배경만
-      else if (video && video.readyState >= 2 && video.videoWidth) blurred(g, video, video.videoWidth, video.videoHeight, !lowQ && !!settings.bgBlur)
-      else { const a = artOf(song); if (a) blurred(g, a.bg, 1280, 720, !lowQ && !!settings.bgBlur); else drawBg(g) }
+      else if (video && video.readyState >= 2 && video.videoWidth) (!lowQ && !!settings.bgBlur) ? blurredCached(g, video, video.videoWidth, video.videoHeight, true) : blurred(g, video, video.videoWidth, video.videoHeight, false)
+      else { const a = artOf(song); if (a) (!lowQ && !!settings.bgBlur) ? blurredCached(g, a.bg, 1280, 720, false) : blurred(g, a.bg, 1280, 720, false); else drawBg(g) }
       // 레인: 위는 투명하게 밝아지고 아래로 짙어지는 유리 띠 + 시안→보라 경계선. 그라데이션은 처음에 한 번만 만든다
       const fw = LANES * LANE_W
       if (!laneGlow) {
