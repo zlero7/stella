@@ -1,6 +1,7 @@
 import './tauriApi' // 가장 먼저: Storage 등이 불러올 때 window.api를 읽는다
 import { SceneManager } from './core/SceneManager'
 import { loop, startLoop } from './core/GameLoop'
+import { drawStatsHud } from './render/statsHud'
 import { Title } from './scenes/Title'
 import { Loading } from './scenes/Loading'
 import { Keys } from './scenes/Keys'
@@ -116,5 +117,5 @@ startLoop(dt => sm.update(dt), () => {
   loop.cap = fpsLimit()
   document.body.classList.toggle('stretch', !!settings.stretch)
   fitCanvas(); clearHits(); sm.render(g); drawPointer(g, !!hitAt(mouse.x, mouse.y))
-  if (settings.fpsShow) { g.save(); g.font = '700 15px sans-serif'; g.textAlign = 'right'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(1280 - 78, 6, 72, 24); g.fillStyle = loop.fps >= 55 ? '#8dff9b' : '#ffd36b'; g.fillText(`${loop.fps} FPS`, 1280 - 12, 24); g.restore() }
+  drawStatsHud(g)
 })

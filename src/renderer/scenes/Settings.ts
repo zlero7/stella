@@ -1,3 +1,5 @@
+import { loop, frameSummary } from '../core/GameLoop'
+import { drawGraph } from '../render/statsHud'
 import type { Scene, SceneManager } from '../core/SceneManager'
 import { FONT, CYAN, ICE, NAVY, NOTE_COLORS, accentFill, card, chevron, chip, drawBg, fit, glow, header, hit, icon, optRow, pill, press, segBar, slant, ease, overRect } from '../render/theme'
 import { settings, saveSettings, keyLabel } from '../data/Storage'
@@ -24,7 +26,7 @@ const FPS_STEPS = [0, 30, 60, 90, 120, 144, 165, 240] // 0 = 꺼짐
 const fpsRow = (label: string, on: string, max: string): Item => ({
   label,
   value: () => (S[on] ? `${S[max]} FPS` : '꺼짐'),
-  edit: { get: () => (S[on] ? String(S[max]) : ''), set: v => { if (+v >= 10) { S[max] = clamp(+v, 10, 1000); S[on] = 1 } else S[on] = 0 } },
+  edit: { get: () => (S[on] ? String(S[max]) : ''), set: v => { if (+v >= 10) { S[max] = clamp(+v, 10, 360); S[on] = 1 } else S[on] = 0 } },
   change: d => { const c = S[on] ? S[max] : 0, n = d > 0 ? FPS_STEPS.find(x => x > c) ?? c : [...FPS_STEPS].reverse().find(x => x < c) ?? 0; S[on] = n ? 1 : 0; if (n) S[max] = n }
 })
 const RES_NAMES = ['자동', '1080p', '720p']
@@ -43,7 +45,7 @@ const OPTION_ITEMS: Item[] = [
   { label: '페이드', value: () => ['꺼짐', 'FADE IN', 'FADE OUT'][settings.fade] ?? '꺼짐', change: d => { settings.fade = clamp(settings.fade + d, 0, 2) } },
   { label: '판정 강도', value: () => ['보통', '하드', '맥스'][settings.judgeMode] ?? '보통', change: d => { settings.judgeMode = clamp(settings.judgeMode + d, 0, 2) } }
 ]
-const CATS: { name: string; subs: { name: string; pv?: boolean; items: Item[] }[] }[] = [ // 큰 분류 → 세부 탭 → 항목. pv: 이 세부 탭에서는 오른쪽에 미리보기를 보여 준다
+const CATS: { name: string; subs: { name: string; pv?: boolean; stats?: boolean; items: Item[] }[] }[] = [ // 큰 분류 → 세부 탭 → 항목. pv: 이 세부 탭에서는 오른쪽에 미리보기를 보여 준다
   { name: '비디오', subs: [
     { name: '일반', items: [
       { label: '화면 모드', value: () => SCREENS[settings.screen] ?? SCREENS[2], change: d => { settings.screen = (settings.screen + d + 3) % 3; applyScreen() } },
@@ -55,8 +57,7 @@ const CATS: { name: string; subs: { name: string; pv?: boolean; items: Item[] }[
       fpsRow('모든 상황에서의 FPS 제한', 'fpsAllOn', 'fpsAll'),
       fpsRow('메뉴에서의 FPS 제한', 'fpsMenuOn', 'fpsMenu'),
       fpsRow('백그라운드에서의 FPS 제한', 'fpsBgOn', 'fpsBg'),
-      fpsRow('배터리 사용 시 FPS 제한', 'fpsBatOn', 'fpsBat'),
-      { label: 'FPS 표시', value: () => (settings.fpsShow ? '켜짐' : '꺼짐'), change: () => { settings.fpsShow = settings.fpsShow ? 0 : 1 } }
+      fpsRow('배터리 사용 시 FPS 제한', 'fpsBatOn', 'fpsBat')
     ] },
     { name: '그래픽 품질', pv: true, items: [
       { label: '렌더 해상도', value: () => RES_NAMES[settings.renderRes] ?? RES_NAMES[0], change: d => { settings.renderRes = clamp(settings.renderRes + d, 0, 2) } },
@@ -70,6 +71,11 @@ const CATS: { name: string; subs: { name: string; pv?: boolean; items: Item[] }[
       { label: '이펙트', value: () => FX[settings.fx] ?? FX[2], change: d => { settings.fx = clamp(settings.fx + d, 0, 2) } },
       { label: '노트 스킨', value: () => { const s = GEAR_SKINS[settings.gearSkin] ?? GEAR_SKINS[0]; return gearOf(settings.gearSkin, prof.v) === s ? s.name : `${s.name} · 잠김 (${s.need})` }, change: d => { settings.gearSkin = (settings.gearSkin + d + GEAR_SKINS.length) % GEAR_SKINS.length } },
       { label: '노트 색상', off: () => !steelSkin(), value: () => steelSkin() ? NOTE_COLORS[settings.noteColor]?.[0] ?? NOTE_COLORS[0][0] : '스틸 스킨에서만', change: d => { if (!steelSkin()) return; settings.noteColor = (settings.noteColor + d + NOTE_COLORS.length) % NOTE_COLORS.length } }
+    ] },
+    { name: '통계', stats: true, items: [
+      { label: 'FPS 표시', value: () => (settings.fpsShow ? '켜짐' : '꺼짐'), change: () => { settings.fpsShow = settings.fpsShow ? 0 : 1 } },
+      { label: '프레임 시간 표시', value: () => (settings.msShow ? '켜짐' : '꺼짐'), change: () => { settings.msShow = settings.msShow ? 0 : 1 } },
+      { label: '프레임 그래프 표시', value: () => (settings.graphShow ? '켜짐' : '꺼짐'), change: () => { settings.graphShow = settings.graphShow ? 0 : 1 } }
     ] }
   ] },
   { name: '플레이', subs: [
@@ -147,11 +153,13 @@ const DESC: Record<string, string> = {
   '모니터': '게임 창이 뜰 모니터입니다. 기본은 창이 지금 있는 모니터이고, 고르면 창이 그 모니터로 옮겨 가 지금의 화면 모드대로 열립니다. 모니터를 뽑아 목록에 없으면 기본으로 돌아갑니다.',
   '해상도': '창 모드일 때 게임 창의 크기입니다. 16:9, 16:10, 4:3, 21:9 비율의 크기 중에서 고르며, 모니터보다 크면 모니터 크기로 줄어듭니다. 전체화면과 전체화면 창모드는 모니터 해상도를 씁니다. 창을 직접 끌어 키워도 됩니다.',
   '종횡비 설정': '레터박스는 게임 화면을 항상 16:9 원본 비율로 그리고 남는 곳을 검은 띠로 둡니다. 채우기는 창(또는 전체화면)을 꽉 채우도록 늘려 그리며, 창이 16:9가 아니면 화면이 늘어나 보입니다.',
-  '모든 상황에서의 FPS 제한': '언제나 이 값을 넘지 않게 그립니다. ←→로 30·60·90·120·144·165·240 중에서 고르거나, Enter를 눌러 10~1000 사이 숫자를 직접 쓰세요. 비우면 꺼짐(모니터 주사율에 맞춤)입니다. 값을 정하면 수직동기가 꺼져 주사율보다 높게도 그리지만 화면이 찢어져 보일 수 있고, 게임을 다시 켠 뒤 적용됩니다.',
+  'FPS 표시': '화면 오른쪽 위에 지금 초당 프레임 수를 겹쳐 보여 줍니다. 플레이 중에도 보입니다.',
+  '프레임 시간 표시': '프레임 하나를 그리는 데 걸린 평균 시간(ms)과 최근 가장 길었던 시간을 화면에 겹쳐 보여 줍니다. 이 값이 들쭉날쭉하면 화면이 끊겨 보입니다.',
+  '프레임 그래프 표시': '최근 프레임 간격을 막대로 화면에 겹쳐 그립니다. 초록은 60fps 안팎, 노랑은 느림, 빨강은 끊김입니다.',
+  '모든 상황에서의 FPS 제한': '언제나 이 값을 넘지 않게 그립니다. ←→로 30·60·90·120·144·165·240 중에서 고르거나, Enter를 눌러 10~360 사이 숫자를 직접 쓰세요. 비우면 꺼짐(제한 없음)입니다. 값을 정하면 수직동기가 꺼져 주사율보다 높게도 그리지만 화면이 찢어져 보일 수 있고, 게임을 다시 켠 뒤 적용됩니다. 수직동기가 꺼진 채 제한이 없으면 프레임이 수백~1000까지 치솟아 렉이 생기므로, 그럴 땐 240으로 자동으로 묶습니다.',
   '메뉴에서의 FPS 제한': '곡 선택·설정 같은 메뉴 화면에서만 적용됩니다. 플레이 중에는 적용되지 않습니다. 값 고르는 방법은 위 항목과 같습니다.',
   '백그라운드에서의 FPS 제한': '게임 창이 다른 창 뒤에 있거나 선택되지 않았을 때만 적용됩니다. 다른 일을 하는 동안 PC 부담을 줄입니다. 값 고르는 방법은 위 항목과 같습니다.',
   '배터리 사용 시 FPS 제한': '노트북이 전원 없이 배터리로 돌아갈 때만 적용됩니다. 전원을 연결하면 풀립니다. 값 고르는 방법은 위 항목과 같습니다.',
-  'FPS 표시': '화면 오른쪽 위에 지금 초당 프레임 수를 보여 줍니다. 렉이 걸리는지 볼 때 켜세요.',
   '렌더 해상도': '게임 화면을 그리는 해상도의 상한입니다. 자동은 화면에 맞추되 느려지면 스스로 낮춥니다. 4K 화면이 버벅이면 1080p나 720p로 고정하세요.',
   '창 벗어나면 일시정지': '다른 창으로 넘어가거나 창이 가려지면 플레이를 자동으로 일시정지합니다. 대결·래더에서는 항상 꺼져 있습니다.',
   '재개 카운트다운': '일시정지에서 계속을 누른 뒤 곡이 다시 시작되기까지의 대기 시간입니다.',
@@ -294,7 +302,21 @@ export const Settings = (sm: SceneManager): Scene => {
         drawPreview(g)
         g.font = `700 16px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(`노트 가시 시간 ${visibleMs()}ms`, PV.x, PV.y + PV.h + 28); g.font = `13px ${FONT}`; g.fillStyle = ICE; g.fillText('IIDX 플레이어는 보통 450~520ms로 맞춥니다', PV.x, PV.y + PV.h + 48)
       }
-      const iy = hasPv ? 418 : 90, ih = hasPv ? 244 : 330
+      const showStats = !!subs[si].stats
+      if (showStats) {
+        card(g, 868, 90, 372, 332, 'STATS')
+        const st = frameSummary(), cv = document.getElementById('c') as HTMLCanvasElement | null, mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory
+        const rows: [string, string][] = [
+          ['현재 FPS', `${loop.fps}`], ['평균 FPS', st.n ? st.avgFps.toFixed(0) : '-'], ['평균 프레임 시간', st.n ? `${st.avgMs.toFixed(1)} ms` : '-'],
+          ['최대 프레임 시간', st.n ? `${st.maxMs.toFixed(1)} ms` : '-'], ['하위 1% FPS', st.n ? st.low1Fps.toFixed(0) : '-'], ['계산·그리기 시간', st.n ? `${st.workMs.toFixed(1)} ms` : '-'],
+          ['FPS 제한 적용', loop.cap ? `${loop.cap}` : loop.auto ? `자동 ${loop.auto}` : '제한 없음'], ['렌더 해상도', cv ? `${cv.width}×${cv.height}` : '-'], ['메모리(스크립트)', mem ? `${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : '-']
+        ]
+        g.font = `600 14px ${FONT}`
+        rows.forEach(([k, v], i) => { const yy = 152 + i * 24; g.textAlign = 'left'; g.fillStyle = ICE; g.fillText(k, 888, yy); g.textAlign = 'right'; g.fillStyle = '#fff'; g.fillText(v, 1220, yy) })
+        g.textAlign = 'left'; g.fillStyle = ICE; g.font = `600 12px ${FONT}`; g.fillText('프레임 간격 (최근 240프레임, 낮을수록 좋음)', 888, 366)
+        drawGraph(g, 888, 374, 332, 36, 240)
+      }
+      const iy = hasPv ? 418 : showStats ? 436 : 90, ih = hasPv ? 244 : showStats ? 226 : 330
       card(g, 868, iy, 372, ih, 'INFO')
       g.font = `14px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'left'
       wrapText(g, DESC[FLAT[sel].item.label] ?? '', 372 - 40).forEach((ln, i) => g.fillText(ln, 888, iy + 54 + i * 21))
