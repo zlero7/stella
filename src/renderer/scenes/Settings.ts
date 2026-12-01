@@ -13,6 +13,9 @@ const off = (v = 0) => `${v > 0 ? '+' : ''}${v}`
 const FX = ['끔', '약', '보통']
 const HITS = FX
 const SCREENS = ['창모드', '전체화면 창모드', '전체화면']
+const FPS_NAMES = ['제한 없음', '30', '60', '90', '120', '144', '165', '240']
+const RES_NAMES = ['자동', '1080p', '720p']
+const RESUME = [0, 1, 3, 5]
 const applyScreen = () => window.api?.setScreen?.(settings.screen) // 화면 모드를 바로 적용한다 (Rust가 창을 바꾼다)
 const visibleMs = () => Math.round((590 / (settings.scroll * 100)) * 1000) // 노트가 나타나서 판정선에 닿기까지(ms). Play의 판정선 위치와 같은 590px 기준
 
@@ -23,6 +26,9 @@ const steelSkin = () => gearOf(settings.gearSkin, prof.v).id === 'steel'
 const CATS: { name: string; items: Item[] }[] = [
   { name: 'DISPLAY', items: [
     { label: '화면 모드', value: () => SCREENS[settings.screen] ?? SCREENS[2], change: d => { settings.screen = (settings.screen + d + 3) % 3; applyScreen() } },
+    { label: '프레임 제한', value: () => settings.fpsCap ? `${FPS_NAMES[settings.fpsCap]} FPS` : FPS_NAMES[0], change: d => { settings.fpsCap = clamp(settings.fpsCap + d, 0, FPS_NAMES.length - 1) } },
+    { label: 'FPS 표시', value: () => (settings.fpsShow ? '켜짐' : '꺼짐'), change: () => { settings.fpsShow = settings.fpsShow ? 0 : 1 } },
+    { label: '렌더 해상도', value: () => RES_NAMES[settings.renderRes] ?? RES_NAMES[0], change: d => { settings.renderRes = clamp(settings.renderRes + d, 0, 2) } },
     { label: '플레이 배경', value: () => (settings.bg ? '켜짐' : '꺼짐'), change: () => { settings.bg = settings.bg ? 0 : 1 } },
     { label: '배경 밝기', value: () => `${settings.bgBright}%`, frac: () => (settings.bgBright - 30) / 70, change: d => { settings.bgBright = clamp(settings.bgBright + d * 10, 30, 100) } },
     { label: '레인 불투명도', value: () => `${settings.panelA}%`, frac: () => (settings.panelA - 50) / 45, change: d => { settings.panelA = clamp(settings.panelA + d * 5, 50, 95) } },
@@ -37,6 +43,8 @@ const CATS: { name: string; items: Item[] }[] = [
     { label: '튜토리얼', go: 'tutorial', value: () => '단노트 · 롱노트 · 동타 연습 (기록 안 됨)' },
     { label: '스크롤 속도', value: () => `${settings.scroll.toFixed(1)}  ·  ${visibleMs()}ms`, frac: () => (settings.scroll - 1) / 19, change: d => { settings.scroll = clamp(Math.round((settings.scroll + d * 0.1) * 10) / 10, 1, 20) } },
     { label: '필드 위치', value: () => ALIGNS[settings.align], change: d => { settings.align = clamp(settings.align + d, 0, 2) } },
+    { label: '창 벗어나면 일시정지', value: () => (settings.autoPause ? '켜짐' : '꺼짐'), change: () => { settings.autoPause = settings.autoPause ? 0 : 1 } },
+    { label: '재개 카운트다운', value: () => settings.resumeSec ? `${settings.resumeSec}초` : '바로 재개', change: d => { settings.resumeSec = RESUME[clamp(RESUME.indexOf(settings.resumeSec) + d, 0, RESUME.length - 1)] } },
     { label: 'FAST/SLOW 표시', value: () => (settings.fastSlow ? '켜짐' : '꺼짐'), change: () => { settings.fastSlow = settings.fastSlow ? 0 : 1 } },
     { label: '싱크 오프셋', value: () => `${settings.offset > 0 ? '+' : ''}${settings.offset} ms`, change: d => { settings.offset = clamp(settings.offset + d * 5, -300, 300) } },
     { label: '판정 오프셋', value: () => `${settings.judgeOffset > 0 ? '+' : ''}${settings.judgeOffset} ms`, change: d => { settings.judgeOffset = clamp(settings.judgeOffset + d * 5, -100, 100) } }
@@ -60,6 +68,7 @@ const CATS: { name: string; items: Item[] }[] = [
     { label: '전체 음량', value: () => `${Math.round(settings.volume * 100)}%`, frac: () => settings.volume, change: d => { settings.volume = clamp(Math.round((settings.volume + d * 0.1) * 10) / 10, 0, 1) } },
     { label: '곡 음량', value: () => `${Math.round(settings.musicVol * 100)}%`, frac: () => settings.musicVol, change: d => { settings.musicVol = clamp(Math.round((settings.musicVol + d * 0.1) * 10) / 10, 0, 1) } },
     { label: '타격음', value: () => HITS[settings.hit] ?? HITS[1], change: d => { settings.hit = clamp(settings.hit + d, 0, 2) } },
+    { label: '곡 미리듣기', value: () => (settings.preview ? '켜짐' : '꺼짐'), change: () => { settings.preview = settings.preview ? 0 : 1 } },
     { label: '효과음', value: () => (settings.sfx ? '켜짐' : '꺼짐'), change: () => { settings.sfx = settings.sfx ? 0 : 1 } },
     { label: '효과음 음량', value: () => `${Math.round(settings.uiVol * 100)}%`, frac: () => settings.uiVol, change: d => { settings.uiVol = clamp(Math.round((settings.uiVol + d * 0.1) * 10) / 10, 0, 1) } }
   ] },
@@ -92,6 +101,12 @@ const DESC: Record<string, string> = {
   '판정 오프셋': '내가 치는 타이밍의 습관을 맞춥니다. SLOW가 많이 나오면 +, FAST가 많으면 − 로 맞춥니다. 결과 화면의 O 키로 자동 적용할 수도 있습니다.',
   '타격음': '플레이 중 노트를 칠 때 나는 "톡" 소리의 크기입니다. 곡이 안 들리거나 거슬리면 약으로 줄이거나 끄세요.',
   '효과음': '메뉴를 움직이거나 고를 때, 결과 화면에서 나는 소리입니다. 플레이 중 타격음은 위의 "타격음" 항목이 따로 정합니다.',
+  '프레임 제한': '화면을 초당 몇 번까지 그릴지 정합니다. 모니터 주사율보다 높게는 안 됩니다. 노트북 배터리나 발열이 신경 쓰이면 60으로 낮추세요.',
+  'FPS 표시': '화면 오른쪽 위에 지금 초당 프레임 수를 보여 줍니다. 렉이 걸리는지 볼 때 켜세요.',
+  '렌더 해상도': '게임 화면을 그리는 해상도의 상한입니다. 자동은 화면에 맞추되 느려지면 스스로 낮춥니다. 4K 화면이 버벅이면 1080p나 720p로 고정하세요.',
+  '창 벗어나면 일시정지': '다른 창으로 넘어가거나 창이 가려지면 플레이를 자동으로 일시정지합니다. 대결·래더에서는 항상 꺼져 있습니다.',
+  '재개 카운트다운': '일시정지에서 계속을 누른 뒤 곡이 다시 시작되기까지의 대기 시간입니다.',
+  '곡 미리듣기': '곡 선택 화면에서 곡에 머무르면 미리듣기 소리와 영상을 틉니다. 끄면 조용하게 곡만 고를 수 있습니다.',
   '화면 모드': '창모드는 일반 창, 전체화면 창모드는 테두리 없는 창으로 화면을 채우고, 전체화면은 화면 전체를 씁니다. 기본값은 전체화면입니다.',
   '플레이 배경': '플레이 화면에 곡 영상·표지 배경을 보일지 정합니다. 끄면 하늘 배경만 나옵니다.',
   '배경 밝기': '플레이 배경의 밝기입니다. 노트가 잘 안 보이면 낮추세요.',
@@ -181,7 +196,12 @@ export const Settings = (sm: SceneManager): Scene => {
       g.font = `600 14px ${FONT}`; g.fillStyle = ICE; g.fillText(CAT_SUB[ci], X + nw + 16, 110 - 8 * (1 - e)); g.restore()
 
       // 항목: 비스듬한 띠. 고른 띠는 주황, 값은 ◀ ▶ 사이 또는 칸이 나뉜 막대
-      mine.forEach((fi, r) => {
+      const VIS = 7, top = mine.length > VIS ? clamp(mine.indexOf(sel) - 3, 0, mine.length - VIS) : 0, shown = mine.slice(top, top + VIS) // 항목이 7개를 넘으면 고른 항목 둘레로 스크롤한다
+      g.fillStyle = ICE; g.font = `700 13px ${FONT}`; g.textAlign = 'right'
+      if (top > 0) g.fillText('▲ 위에 더 있음', X + W, 128)
+      if (top + VIS < mine.length) g.fillText('▼ 아래에 더 있음', X + W, 134 + VIS * (RH + GAP) - 2)
+      g.textAlign = 'left'
+      shown.forEach((fi, r) => {
         const it = FLAT[fi].item, on = fi === sel, y = 134 + r * (RH + GAP), vx = X + LW + 14, vw = W - LW - 14
         hit(X, y, W, RH, () => { sel = fi; if (on && it.go) press('Enter') }, () => { sel = fi })
         const k = ease('opt' + fi, on)
@@ -213,7 +233,7 @@ export const Settings = (sm: SceneManager): Scene => {
       })
 
       // 아래: 고른 항목 설명
-      const iy = 134 + mine.length * (RH + GAP) + 10
+      const iy = 134 + shown.length * (RH + GAP) + 10
       if (iy < 600) {
         card(g, X, iy, W, Math.min(660 - iy, 124), 'INFO')
         g.font = `15px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'left'

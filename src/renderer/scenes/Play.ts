@@ -139,7 +139,7 @@ export const Play = (sm: SceneManager): Scene => {
     n.state = 'done'
   }
 
-  addEventListener('blur', () => { if (ready && !paused && !finished && !dying && !resumeAt && !data.vs) { paused = true; sk.pauses++; pSel = 0; down.clear(); clock.pause() } })
+  addEventListener('blur', () => { if (settings.autoPause && ready && !paused && !finished && !dying && !resumeAt && !data.vs) { paused = true; sk.pauses++; pSel = 0; down.clear(); clock.pause() } })
 
   function leave(name: string, d?: unknown) {
     token++; finished = true; clock.stop(); clock.resume(); dropVideo()
@@ -475,7 +475,7 @@ export const Play = (sm: SceneManager): Scene => {
       if (paused) {
         if (e.key === 'ArrowDown') pSel = (pSel + 1) % PAUSE_ITEMS.length
         else if (e.key === 'ArrowUp') pSel = (pSel + PAUSE_ITEMS.length - 1) % PAUSE_ITEMS.length
-        else if (e.key === 'Escape' || (e.key === 'Enter' && pSel === 0)) { paused = false; resumeAt = performance.now() + 3000 } // 곡은 멈춘 채 3초 센 뒤 재개
+        else if (e.key === 'Escape' || (e.key === 'Enter' && pSel === 0)) { paused = false; resumeAt = performance.now() + settings.resumeSec * 1000 } // 곡은 멈춘 채 설정한 초만큼 센 뒤 재개 (기본 3초)
         else if (e.key === 'Enter') {
           if (pSel === 1) { clock.resume(); sm.go('play', data) }
           else if (pSel === 2) sm.go('settings', { back: 'play', backData: { ...data, resume: true } }) // 곡은 멈춘 채로 설정을 연다

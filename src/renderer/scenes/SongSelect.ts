@@ -63,7 +63,7 @@ export const SongSelect = (sm: SceneManager): Scene => {
   // 곡을 빠르게 넘길 때는 멈췄다가 0.3초 뒤에 미리듣기(소리+영상)를 시작
   const schedulePreview = () => {
     clearTimeout(timer); stopPreview(); media = undefined
-    timer = setTimeout(() => { media = preview(songs[idx]) }, 300)
+    timer = setTimeout(() => { if (settings.preview) media = preview(songs[idx]) }, 300)
     clearTimeout(genTimer)
     const s = songs[idx], mine: Record<string, number> = levels = {}
     if (!s) return

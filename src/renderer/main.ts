@@ -1,6 +1,6 @@
 import './tauriApi' // 가장 먼저: Storage 등이 불러올 때 window.api를 읽는다
 import { SceneManager } from './core/SceneManager'
-import { startLoop } from './core/GameLoop'
+import { loop, startLoop } from './core/GameLoop'
 import { Title } from './scenes/Title'
 import { Loading } from './scenes/Loading'
 import { Keys } from './scenes/Keys'
@@ -90,7 +90,7 @@ addEventListener('mousemove', e => { [mouse.x, mouse.y] = pos(e) })
 // 낮춘 지 1분이 지나면 한 단계만 다시 올려 본다 (잠깐 느렸던 것일 수 있다). 또 느려지면 다시 낮추고, 그 뒤로는 올리지 않는다
 let cap = 3840, frameMs = 16.7, lastT = 0, slow = 0, loweredAt = 0, retried = false
 function fitCanvas() {
-  const w = Math.min(cap, Math.max(1280, Math.round(cv.clientWidth * devicePixelRatio)))
+  const w = Math.min(cap, [3840, 1920, 1280][settings.renderRes] ?? 3840, Math.max(1280, Math.round(cv.clientWidth * devicePixelRatio)))
   if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * 9 / 16) }
   g.setTransform(w / 1280, 0, 0, w / 1280, 0, 0)
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high' // 기본값(low)은 큰 커버·배경을 줄여 그릴 때 가장자리가 계단져 보인다. 캔버스 크기를 바꾸면 초기화되므로 매 프레임 지정
@@ -98,4 +98,9 @@ function fitCanvas() {
   if (dt < 100) { frameMs += (dt - frameMs) * 0.05; slow = frameMs > 22 ? slow + 1 : 0; if (slow > 120 && cap > 1920) { cap = cap > 2560 ? 2560 : 1920; slow = 0; frameMs = 16.7; loweredAt = now } }
   if (cap < 3840 && !retried && loweredAt && now - loweredAt > 60000) { cap = cap < 2560 ? 2560 : 3840; retried = true; frameMs = 16.7; slow = 0 } // 창이 가려졌다 돌아온 큰 dt는 느린 탓이 아니므로 제외
 }
-startLoop(dt => sm.update(dt), () => { fitCanvas(); clearHits(); sm.render(g); drawPointer(g, !!hitAt(mouse.x, mouse.y)) })
+const FPS_CAPS = [0, 30, 60, 90, 120, 144, 165, 240] // 설정의 '프레임 제한' 칸 번호 → fps (0 = 제한 없음)
+startLoop(dt => sm.update(dt), () => {
+  loop.cap = FPS_CAPS[settings.fpsCap] ?? 0
+  fitCanvas(); clearHits(); sm.render(g); drawPointer(g, !!hitAt(mouse.x, mouse.y))
+  if (settings.fpsShow) { g.save(); g.font = '700 15px sans-serif'; g.textAlign = 'right'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(1280 - 78, 6, 72, 24); g.fillStyle = loop.fps >= 55 ? '#8dff9b' : '#ffd36b'; g.fillText(`${loop.fps} FPS`, 1280 - 12, 24); g.restore() }
+})
