@@ -193,22 +193,44 @@ fn net_ips() -> Vec<String> {
 // 창모드 해상도 목록(설정의 해상도 칸 번호와 같은 순서). 모니터보다 크면 모니터 크기로 줄인다
 const WIN_RES: [(u32, u32); 12] = [(1280, 720), (1600, 900), (1920, 1080), (2560, 1440), (1280, 800), (1680, 1050), (1920, 1200), (1024, 768), (1280, 960), (1600, 1200), (2560, 1080), (3440, 1440)];
 
-fn apply_screen(w: &tauri::WebviewWindow, mode: u8, res: u8) -> tauri::Result<()> {
+fn apply_screen(w: &tauri::WebviewWindow, mode: u8, res: u8, mon: u8) -> tauri::Result<()> {
+    // mon: 0 = 창이 지금 있는 모니터, n = 모니터 목록의 n번째 (없어진 모니터면 지금 모니터)
+    let picked = if mon > 0 { w.available_monitors()?.into_iter().nth(mon as usize - 1) } else { None };
+    let moved = picked.is_some();
+    let m = match picked { Some(m) => Some(m), None => w.current_monitor()? };
     match mode {
-        0 => { let (mut rw, mut rh) = WIN_RES.get(res as usize).copied().unwrap_or(WIN_RES[0]); if let Some(m) = w.current_monitor()? { rw = rw.min(m.size().width); rh = rh.min(m.size().height); } w.set_fullscreen(false)?; w.set_decorations(true)?; w.set_size(tauri::PhysicalSize::new(rw, rh))?; w.center()?; }
+        0 => {
+            let (mut rw, mut rh) = WIN_RES.get(res as usize).copied().unwrap_or(WIN_RES[0]);
+            if let Some(m) = &m { rw = rw.min(m.size().width); rh = rh.min(m.size().height); }
+            w.set_fullscreen(false)?; w.set_decorations(true)?; w.set_size(tauri::PhysicalSize::new(rw, rh))?;
+            if let Some(m) = &m { w.set_position(tauri::PhysicalPosition::new(m.position().x + (m.size().width as i32 - rw as i32) / 2, m.position().y + (m.size().height as i32 - rh as i32) / 2))?; } else { w.center()?; }
+        }
         1 => {
             w.set_fullscreen(false)?; w.set_decorations(false)?;
-            if let Some(m) = w.current_monitor()? { w.set_position(*m.position())?; w.set_size(*m.size())?; }
+            if let Some(m) = &m { w.set_position(*m.position())?; w.set_size(*m.size())?; }
         }
-        _ => w.set_fullscreen(true)?,
+        _ => { if moved { if let Some(m) = &m { w.set_fullscreen(false)?; w.set_position(*m.position())?; } } w.set_fullscreen(true)? }
     }
     Ok(())
 }
 
+// 연결된 모니터 목록: "1. DISPLAY1 (1920×1080 16:9)"
 #[tauri::command]
-fn set_screen_mode(app: tauri::AppHandle, mode: u8, res: Option<u8>) -> Result<(), String> {
+fn list_monitors(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     let w = app.get_webview_window("main").ok_or("창을 찾을 수 없습니다")?;
-    apply_screen(&w, mode, res.unwrap_or(0)).map_err(|e| e.to_string())
+    let v = w.available_monitors().map_err(|e| e.to_string())?;
+    Ok(v.iter().enumerate().map(|(i, m)| {
+        let s = m.size(); let r = s.width as f64 / s.height.max(1) as f64;
+        let ratio = if (r - 16.0 / 9.0).abs() < 0.02 { " 16:9" } else if (r - 1.6).abs() < 0.02 { " 16:10" } else if (r - 4.0 / 3.0).abs() < 0.02 { " 4:3" } else if r > 2.3 && r < 2.45 { " 21:9" } else { "" };
+        let name = m.name().map(|n| n.trim_start_matches("\\.\\").to_string()).unwrap_or_else(|| "모니터".into());
+        format!("{}. {} ({}×{}{})", i + 1, name, s.width, s.height, ratio)
+    }).collect())
+}
+
+#[tauri::command]
+fn set_screen_mode(app: tauri::AppHandle, mode: u8, res: Option<u8>, mon: Option<u8>) -> Result<(), String> {
+    let w = app.get_webview_window("main").ok_or("창을 찾을 수 없습니다")?;
+    apply_screen(&w, mode, res.unwrap_or(0), mon.unwrap_or(0)).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -277,7 +299,7 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol("song", |_ctx, req, responder| {
             std::thread::spawn(move || responder.respond(serve(&req)));
         })
-        .invoke_handler(tauri::generate_handler![songs_scan, songs_read, songs_write, songs_put, state_save, quit, update_install, set_screen_mode, net_host, net_join, net_send, net_close, net_ips])
+        .invoke_handler(tauri::generate_handler![songs_scan, songs_read, songs_write, songs_put, state_save, quit, update_install, set_screen_mode, list_monitors, net_host, net_join, net_send, net_close, net_ips])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             fs::create_dir_all(&dir)?;
@@ -289,6 +311,7 @@ fn main() {
             let saved = map.get("rg.settings").and_then(|t| serde_json::from_str::<Value>(t).ok());
             let fps_cap = saved.as_ref().map_or(false, |v| ["fpsAllOn", "fpsMenuOn", "fpsBgOn", "fpsBatOn"].iter().any(|k| v[*k].as_u64().unwrap_or(0) > 0));
             let res = saved.as_ref().and_then(|v| v["winRes"].as_u64()).unwrap_or(0) as u8;
+            let mon = saved.as_ref().and_then(|v| v["monitor"].as_u64()).unwrap_or(0) as u8;
             let mode = map.get("rg.settings").and_then(|t| serde_json::from_str::<Value>(t).ok()).and_then(|v| v["screen"].as_u64()).unwrap_or(2) as u8;
             app.manage(StateStore { path, map: Mutex::new(map) });
             app.manage(Net { writer: Mutex::new(None), gen: AtomicU64::new(0) });
@@ -299,7 +322,7 @@ fn main() {
             // FPS 제한을 하나라도 켠 경우에만 WebView2의 프레임 제한과 수직동기를 끈다: 끄지 않으면 모니터 주사율(60Hz면 60)을 넘지 못한다. 상한은 게임 쪽 루프가 지킨다. 설정을 바꾼 뒤 다시 켜야 적용된다
             let builder = builder.additional_browser_args(if fps_cap { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic --disable-frame-rate-limit --disable-gpu-vsync" } else { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic" });
             let win = builder.build()?;
-            if mode == 1 { let _ = apply_screen(&win, 1, res); } else if mode == 0 && res > 0 { let _ = apply_screen(&win, 0, res); }
+            if mode == 1 || mon > 0 || (mode == 0 && res > 0) { let _ = apply_screen(&win, mode, res, mon); }
             Ok(())
         })
         .run(tauri::generate_context!())

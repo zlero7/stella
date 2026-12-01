@@ -16,6 +16,9 @@ const SCREENS = ['창모드', '전체화면 창모드', '전체화면']
 // 창모드 해상도 목록: Rust의 WIN_RES와 같은 순서 [가로, 세로, 비율]
 const RES_LIST: [number, number, string][] = [[1280, 720, '16:9'], [1600, 900, '16:9'], [1920, 1080, '16:9'], [2560, 1440, '16:9'], [1280, 800, '16:10'], [1680, 1050, '16:10'], [1920, 1200, '16:10'], [1024, 768, '4:3'], [1280, 960, '4:3'], [1600, 1200, '4:3'], [2560, 1080, '21:9'], [3440, 1440, '21:9']]
 const S = settings as unknown as Record<string, number>
+let MONS: string[] = [] // 연결된 모니터 이름들 (앱에서만 얻는다)
+const refreshMons = () => { void window.api?.monitors?.().then(v => { MONS = v }).catch(() => {}) }
+refreshMons()
 // 상황별 FPS 제한 한 쌍: 켜짐/꺼짐 + 최대 FPS(숫자로 직접 쓸 수 있다). 켜 둔 것 중 지금 해당하는 가장 낮은 값이 적용된다
 const fpsPair = (name: string, on: string, max: string): Item[] => [
   { label: `${name} FPS 제한`, value: () => (S[on] ? '켜짐' : '꺼짐'), change: () => { S[on] = S[on] ? 0 : 1 } },
@@ -23,7 +26,7 @@ const fpsPair = (name: string, on: string, max: string): Item[] => [
 ]
 const RES_NAMES = ['자동', '1080p', '720p']
 const RESUME = [0, 1, 3, 5]
-const applyScreen = () => window.api?.setScreen?.(settings.screen, settings.winRes) // 화면 모드를 바로 적용한다 (Rust가 창을 바꾼다)
+const applyScreen = () => window.api?.setScreen?.(settings.screen, settings.winRes, settings.monitor) // 화면 모드를 바로 적용한다 (Rust가 창을 바꾼다)
 const visibleMs = () => Math.round((590 / (settings.scroll * 100)) * 1000) // 노트가 나타나서 판정선에 닿기까지(ms). Play의 판정선 위치와 같은 590px 기준
 
 // 분류마다 항목을 묶는다 (왼쪽에서 분류, 오른쪽에서 항목). d = 방향키로 바꾼 방향(±1), 키 항목은 Enter로 다시 지정
@@ -33,6 +36,7 @@ const steelSkin = () => gearOf(settings.gearSkin, prof.v).id === 'steel'
 const CATS: { name: string; items: Item[] }[] = [
   { name: 'DISPLAY', items: [
     { label: '화면 모드', value: () => SCREENS[settings.screen] ?? SCREENS[2], change: d => { settings.screen = (settings.screen + d + 3) % 3; applyScreen() } },
+    { label: '모니터', value: () => (!window.api ? '기본 (앱에서만 고를 수 있음)' : settings.monitor === 0 ? '기본 (창이 있는 모니터)' : MONS[settings.monitor - 1] ?? `${settings.monitor}번 (연결 안 됨)`), change: d => { if (!MONS.length) return; settings.monitor = clamp(settings.monitor + d, 0, MONS.length); applyScreen() } },
     { label: '해상도', value: () => { const r = RES_LIST[settings.winRes] ?? RES_LIST[0]; return `${r[0]} × ${r[1]} (${r[2]})${settings.screen === 0 ? '' : ' · 창 모드에서 적용'}` }, change: d => { settings.winRes = clamp(settings.winRes + d, 0, RES_LIST.length - 1); applyScreen() } },
     { label: '종횡비 설정', value: () => (settings.stretch ? '채우기' : '레터박스'), change: () => { settings.stretch = settings.stretch ? 0 : 1 } },
     ...fpsPair('모든 상황에서의', 'fpsAllOn', 'fpsAll'),
@@ -113,6 +117,7 @@ const DESC: Record<string, string> = {
   '판정 오프셋': '내가 치는 타이밍의 습관을 맞춥니다. SLOW가 많이 나오면 +, FAST가 많으면 − 로 맞춥니다. 결과 화면의 O 키로 자동 적용할 수도 있습니다.',
   '타격음': '플레이 중 노트를 칠 때 나는 "톡" 소리의 크기입니다. 곡이 안 들리거나 거슬리면 약으로 줄이거나 끄세요.',
   '효과음': '메뉴를 움직이거나 고를 때, 결과 화면에서 나는 소리입니다. 플레이 중 타격음은 위의 "타격음" 항목이 따로 정합니다.',
+  '모니터': '게임 창이 뜰 모니터입니다. 기본은 창이 지금 있는 모니터이고, 고르면 창이 그 모니터로 옮겨 가 지금의 화면 모드대로 열립니다. 모니터를 뽑아 목록에 없으면 기본으로 돌아갑니다.',
   '해상도': '창 모드일 때 게임 창의 크기입니다. 16:9, 16:10, 4:3, 21:9 비율의 크기 중에서 고르며, 모니터보다 크면 모니터 크기로 줄어듭니다. 전체화면과 전체화면 창모드는 모니터 해상도를 씁니다. 창을 직접 끌어 키워도 됩니다.',
   '종횡비 설정': '레터박스는 게임 화면을 항상 16:9 원본 비율로 그리고 남는 곳을 검은 띠로 둡니다. 채우기는 창(또는 전체화면)을 꽉 채우도록 늘려 그리며, 창이 16:9가 아니면 화면이 늘어나 보입니다.',
   '모든 상황에서의 FPS 제한': '켜면 언제나 아래 최대 FPS를 넘지 않게 그립니다. 끄면 모니터 주사율에 맞춥니다. 켠 제한은 수직동기를 꺼서 주사율보다 높게도 그리지만 화면이 찢어져 보일 수 있으며, 게임을 다시 켠 뒤 적용됩니다.',
@@ -191,7 +196,7 @@ export const Settings = (sm: SceneManager): Scene => {
   const jump = (d: number) => { sel = firstOf((FLAT[sel].ci + d + CATS.length) % CATS.length); since = performance.now() }
 
   return {
-    enter(d) { const o = d as { back?: string; backData?: unknown; at?: string } | undefined; back = o?.back ?? 'title'; backData = o?.backData; sel = Math.max(FLAT.findIndex(f => f.item.label === o?.at), 0); since = performance.now() },
+    enter(d) { refreshMons(); const o = d as { back?: string; backData?: unknown; at?: string } | undefined; back = o?.back ?? 'title'; backData = o?.backData; sel = Math.max(FLAT.findIndex(f => f.item.label === o?.at), 0); since = performance.now() },
     render(g) {
       drawBg(g, undefined, 5)
       const ci = FLAT[sel].ci, mine = FLAT.map((f, i) => (f.ci === ci ? i : -1)).filter(i => i >= 0)
