@@ -59,7 +59,7 @@ const pos = (e: MouseEvent) => {
 
 addEventListener('keydown', e => {
   if (e.altKey && e.key === 'F4') { window.api?.quit(); return } // Alt+F4: 아래에서 F4를 막기 전에 닫는다 (장면의 F4 기능도 건드리지 않는다)
-  if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) { settings.screen = settings.screen === 2 ? 0 : 2; saveSettings(); window.api?.setScreen(settings.screen, settings.winRatio) } return } // F11: 전체화면 ↔ 창모드
+  if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) { settings.screen = settings.screen === 2 ? 0 : 2; saveSettings(); window.api?.setScreen(settings.screen, settings.winRes) } return } // F11: 전체화면 ↔ 창모드
   if (/^F([1-9]|10)$/.test(e.key)) e.preventDefault() // WebView2가 F3(검색)·F5(새로고침) 같은 키를 가로채지 않게
   sm.keydown(e)
 })
@@ -100,8 +100,20 @@ function fitCanvas() {
   if (dt < 100) { frameMs += (dt - frameMs) * 0.05; slow = frameMs > 22 ? slow + 1 : 0; if (slow > 120 && cap > 1920) { cap = cap > 2560 ? 2560 : 1920; slow = 0; frameMs = 16.7; loweredAt = now } }
   if (cap < 3840 && !retried && loweredAt && now - loweredAt > 60000) { cap = cap < 2560 ? 2560 : 3840; retried = true; frameMs = 16.7; slow = 0 } // 창이 가려졌다 돌아온 큰 dt는 느린 탓이 아니므로 제외
 }
+// 상황별 FPS 제한: 켜 둔 것 중 지금 해당하는 것의 가장 낮은 값 (없으면 0 = 제한 없음)
+const onBattery = { v: false }
+try { void (navigator as unknown as { getBattery?: () => Promise<{ charging: boolean; addEventListener(t: string, f: () => void): void }> }).getBattery?.().then(b => { const u = () => { onBattery.v = !b.charging }; u(); b.addEventListener('chargingchange', u) }).catch(() => {}) } catch { /* 배터리 정보를 못 읽으면 전원 연결로 본다 */ }
+const fpsLimit = () => {
+  let cap = 0
+  const use = (on: number, max: number) => { if (on && max > 0) cap = cap ? Math.min(cap, max) : max }
+  use(settings.fpsAllOn, settings.fpsAll)
+  if (sm.name !== 'play') use(settings.fpsMenuOn, settings.fpsMenu)
+  if (!document.hasFocus()) use(settings.fpsBgOn, settings.fpsBg)
+  if (onBattery.v) use(settings.fpsBatOn, settings.fpsBat)
+  return cap
+}
 startLoop(dt => sm.update(dt), () => {
-  loop.cap = settings.fpsMax // 0 = 제한 없음
+  loop.cap = fpsLimit()
   document.body.classList.toggle('stretch', !!settings.stretch)
   fitCanvas(); clearHits(); sm.render(g); drawPointer(g, !!hitAt(mouse.x, mouse.y))
   if (settings.fpsShow) { g.save(); g.font = '700 15px sans-serif'; g.textAlign = 'right'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(1280 - 78, 6, 72, 24); g.fillStyle = loop.fps >= 55 ? '#8dff9b' : '#ffd36b'; g.fillText(`${loop.fps} FPS`, 1280 - 12, 24); g.restore() }

@@ -19,6 +19,7 @@ export class SceneManager {
   private scenes = new Map<string, Scene>()
   private cur?: Scene
   private curName = ''
+  get name() { return this.curName }
   onKey?: (key: string) => void // 메뉴 키 소리 (main이 연결). 플레이 중에는 건반 소리와 겹치지 않게 부르지 않는다
   private lastRepeat = 0
 

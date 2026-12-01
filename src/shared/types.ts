@@ -35,7 +35,7 @@ export interface Api {
   putFile(dir: string, file: string, data: Uint8Array): Promise<void> // 서버에서 받은 곡 파일을 곡 폴더에 둔다 (곡이 생기는 유일한 길)
   state: Record<string, string> // 설정·점수 기록 (사용자 데이터 폴더의 state.json). 시작할 때 한 번 동기로 읽는다
   saveState(key: string, value: string): void
-  setScreen(mode: number, ratio?: number): void // 화면 모드: 0 창모드, 1 전체화면 창모드, 2 전체화면
+  setScreen(mode: number, res?: number): void // 화면 모드: 0 창모드, 1 전체화면 창모드, 2 전체화면
   quit(): void // 앱 종료 (window.close()로는 닫히지 않는다)
   update(version: string): Promise<void> // 새 버전 설치 파일을 받아 현재 설치 위에 덮어 깔고(곡·기록 유지) 다시 시작한다. 성공하면 앱이 꺼진다
 }

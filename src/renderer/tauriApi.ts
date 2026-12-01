@@ -17,7 +17,7 @@ if ('__TAURI_INTERNALS__' in window) {
     saveState: (key, value) => { call('state_save', { key, value }).catch(() => {}) },
     update: version => call('update_install', { version }),
     quit: () => { call('quit').catch(() => {}) },
-    setScreen: (mode, ratio = 0) => { call('set_screen_mode', { mode, ratio }).catch(() => {}) },
+    setScreen: (mode, res = 0) => { call('set_screen_mode', { mode, res }).catch(() => {}) },
     net: {
       host: port => call('net_host', { port }),
       join: addr => call('net_join', { addr }),

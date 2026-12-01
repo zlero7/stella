@@ -190,12 +190,12 @@ fn net_ips() -> Vec<String> {
 }
 
 // 화면 모드: 0 창모드, 1 전체화면 창모드(테두리 없는 창을 모니터 크기로), 2 전체화면
-// 창모드 창 모양(창 비율 설정): 0 16:9, 1 16:10, 2 4:3, 3 21:9. 높이 720 기준
-fn ratio_size(ratio: u8) -> (f64, f64) { match ratio { 1 => (1152.0, 720.0), 2 => (960.0, 720.0), 3 => (1680.0, 720.0), _ => (1280.0, 720.0) } }
+// 창모드 해상도 목록(설정의 해상도 칸 번호와 같은 순서). 모니터보다 크면 모니터 크기로 줄인다
+const WIN_RES: [(u32, u32); 12] = [(1280, 720), (1600, 900), (1920, 1080), (2560, 1440), (1280, 800), (1680, 1050), (1920, 1200), (1024, 768), (1280, 960), (1600, 1200), (2560, 1080), (3440, 1440)];
 
-fn apply_screen(w: &tauri::WebviewWindow, mode: u8, ratio: u8) -> tauri::Result<()> {
+fn apply_screen(w: &tauri::WebviewWindow, mode: u8, res: u8) -> tauri::Result<()> {
     match mode {
-        0 => { let (rw, rh) = ratio_size(ratio); w.set_fullscreen(false)?; w.set_decorations(true)?; w.set_size(tauri::LogicalSize::new(rw, rh))?; w.center()?; }
+        0 => { let (mut rw, mut rh) = WIN_RES.get(res as usize).copied().unwrap_or(WIN_RES[0]); if let Some(m) = w.current_monitor()? { rw = rw.min(m.size().width); rh = rh.min(m.size().height); } w.set_fullscreen(false)?; w.set_decorations(true)?; w.set_size(tauri::PhysicalSize::new(rw, rh))?; w.center()?; }
         1 => {
             w.set_fullscreen(false)?; w.set_decorations(false)?;
             if let Some(m) = w.current_monitor()? { w.set_position(*m.position())?; w.set_size(*m.size())?; }
@@ -206,9 +206,9 @@ fn apply_screen(w: &tauri::WebviewWindow, mode: u8, ratio: u8) -> tauri::Result<
 }
 
 #[tauri::command]
-fn set_screen_mode(app: tauri::AppHandle, mode: u8, ratio: Option<u8>) -> Result<(), String> {
+fn set_screen_mode(app: tauri::AppHandle, mode: u8, res: Option<u8>) -> Result<(), String> {
     let w = app.get_webview_window("main").ok_or("창을 찾을 수 없습니다")?;
-    apply_screen(&w, mode, ratio.unwrap_or(0)).map_err(|e| e.to_string())
+    apply_screen(&w, mode, res.unwrap_or(0)).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -287,8 +287,8 @@ fn main() {
             let init = format!("window.__STATE__ = {};", serde_json::to_string(&map)?);
             // 저장된 화면 모드(설정의 screen)로 시작한다. 처음이면 전체화면. 깜박임 없이 처음부터 그 모양으로 연다
             let saved = map.get("rg.settings").and_then(|t| serde_json::from_str::<Value>(t).ok());
-            let fps_cap = saved.as_ref().and_then(|v| v["fpsMax"].as_u64()).unwrap_or(0);
-            let ratio = saved.as_ref().and_then(|v| v["winRatio"].as_u64()).unwrap_or(0) as u8;
+            let fps_cap = saved.as_ref().map_or(false, |v| ["fpsAllOn", "fpsMenuOn", "fpsBgOn", "fpsBatOn"].iter().any(|k| v[*k].as_u64().unwrap_or(0) > 0));
+            let res = saved.as_ref().and_then(|v| v["winRes"].as_u64()).unwrap_or(0) as u8;
             let mode = map.get("rg.settings").and_then(|t| serde_json::from_str::<Value>(t).ok()).and_then(|v| v["screen"].as_u64()).unwrap_or(2) as u8;
             app.manage(StateStore { path, map: Mutex::new(map) });
             app.manage(Net { writer: Mutex::new(None), gen: AtomicU64::new(0) });
@@ -296,10 +296,10 @@ fn main() {
                 .fullscreen(mode == 2).decorations(mode != 1).initialization_script(init);
             // 서버(Cloudflare 터널)에서 곡을 받을 때 HTTP/3(QUIC)가 막혀 초당 수십 KB로 느려지는 PC가 있다: QUIC를 끄고 TCP(HTTP/2)로만 받는다. 앞 부분은 Tauri 기본 인자
             #[cfg(windows)]
-            // 프레임 제한을 고른 경우에만 WebView2의 프레임 제한과 수직동기를 끈다: 끄지 않으면 모니터 주사율(60Hz면 60)을 넘지 못한다. 상한은 게임 쪽 루프가 지킨다. 설정을 바꾼 뒤 다시 켜야 적용된다
-            let builder = builder.additional_browser_args(if fps_cap > 0 { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic --disable-frame-rate-limit --disable-gpu-vsync" } else { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic" });
+            // FPS 제한을 하나라도 켠 경우에만 WebView2의 프레임 제한과 수직동기를 끈다: 끄지 않으면 모니터 주사율(60Hz면 60)을 넘지 못한다. 상한은 게임 쪽 루프가 지킨다. 설정을 바꾼 뒤 다시 켜야 적용된다
+            let builder = builder.additional_browser_args(if fps_cap { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic --disable-frame-rate-limit --disable-gpu-vsync" } else { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic" });
             let win = builder.build()?;
-            if mode == 1 { let _ = apply_screen(&win, 1, ratio); } else if mode == 0 && ratio > 0 { let _ = apply_screen(&win, 0, ratio); }
+            if mode == 1 { let _ = apply_screen(&win, 1, res); } else if mode == 0 && res > 0 { let _ = apply_screen(&win, 0, res); }
             Ok(())
         })
         .run(tauri::generate_context!())

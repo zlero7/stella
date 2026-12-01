@@ -13,11 +13,17 @@ const off = (v = 0) => `${v > 0 ? '+' : ''}${v}`
 const FX = ['끔', '약', '보통']
 const HITS = FX
 const SCREENS = ['창모드', '전체화면 창모드', '전체화면']
-const RATIOS = ['16:9', '16:10', '4:3', '21:9']
-const FPS_STEPS = [0, 30, 60, 90, 120, 144, 165, 240] // ←→로 고르는 값 (0 = 제한 없음). 그 밖의 값은 Enter로 직접 쓴다
+// 창모드 해상도 목록: Rust의 WIN_RES와 같은 순서 [가로, 세로, 비율]
+const RES_LIST: [number, number, string][] = [[1280, 720, '16:9'], [1600, 900, '16:9'], [1920, 1080, '16:9'], [2560, 1440, '16:9'], [1280, 800, '16:10'], [1680, 1050, '16:10'], [1920, 1200, '16:10'], [1024, 768, '4:3'], [1280, 960, '4:3'], [1600, 1200, '4:3'], [2560, 1080, '21:9'], [3440, 1440, '21:9']]
+const S = settings as unknown as Record<string, number>
+// 상황별 FPS 제한 한 쌍: 켜짐/꺼짐 + 최대 FPS(숫자로 직접 쓸 수 있다). 켜 둔 것 중 지금 해당하는 가장 낮은 값이 적용된다
+const fpsPair = (name: string, on: string, max: string): Item[] => [
+  { label: `${name} FPS 제한`, value: () => (S[on] ? '켜짐' : '꺼짐'), change: () => { S[on] = S[on] ? 0 : 1 } },
+  { label: `${name} 최대 FPS`, off: () => !S[on], edit: { get: () => String(S[max]), set: v => { if (+v >= 10) S[max] = clamp(+v, 10, 1000) } }, value: () => `${S[max]}`, change: d => { S[max] = clamp(S[max] + d * 10, 10, 1000) } }
+]
 const RES_NAMES = ['자동', '1080p', '720p']
 const RESUME = [0, 1, 3, 5]
-const applyScreen = () => window.api?.setScreen?.(settings.screen, settings.winRatio) // 화면 모드를 바로 적용한다 (Rust가 창을 바꾼다)
+const applyScreen = () => window.api?.setScreen?.(settings.screen, settings.winRes) // 화면 모드를 바로 적용한다 (Rust가 창을 바꾼다)
 const visibleMs = () => Math.round((590 / (settings.scroll * 100)) * 1000) // 노트가 나타나서 판정선에 닿기까지(ms). Play의 판정선 위치와 같은 590px 기준
 
 // 분류마다 항목을 묶는다 (왼쪽에서 분류, 오른쪽에서 항목). d = 방향키로 바꾼 방향(±1), 키 항목은 Enter로 다시 지정
@@ -27,9 +33,12 @@ const steelSkin = () => gearOf(settings.gearSkin, prof.v).id === 'steel'
 const CATS: { name: string; items: Item[] }[] = [
   { name: 'DISPLAY', items: [
     { label: '화면 모드', value: () => SCREENS[settings.screen] ?? SCREENS[2], change: d => { settings.screen = (settings.screen + d + 3) % 3; applyScreen() } },
-    { label: '창 비율', value: () => RATIOS[settings.winRatio] ?? RATIOS[0], change: d => { settings.winRatio = clamp(settings.winRatio + d, 0, RATIOS.length - 1); applyScreen() } },
-    { label: '화면 늘이기', value: () => (settings.stretch ? '창에 꽉 채움' : '원본 비율'), change: () => { settings.stretch = settings.stretch ? 0 : 1 } },
-    { label: '프레임 제한', edit: { get: () => String(settings.fpsMax || ''), set: v => { settings.fpsMax = +v >= 10 ? clamp(+v, 10, 1000) : 0 } }, value: () => (settings.fpsMax ? `${settings.fpsMax} FPS` : '제한 없음'), change: d => { const c = settings.fpsMax; settings.fpsMax = d > 0 ? FPS_STEPS.find(p => p > c) ?? c : [...FPS_STEPS].reverse().find(p => p < c) ?? 0 } },
+    { label: '해상도', value: () => { const r = RES_LIST[settings.winRes] ?? RES_LIST[0]; return `${r[0]} × ${r[1]} (${r[2]})${settings.screen === 0 ? '' : ' · 창 모드에서 적용'}` }, change: d => { settings.winRes = clamp(settings.winRes + d, 0, RES_LIST.length - 1); applyScreen() } },
+    { label: '종횡비 설정', value: () => (settings.stretch ? '채우기' : '레터박스'), change: () => { settings.stretch = settings.stretch ? 0 : 1 } },
+    ...fpsPair('모든 상황에서의', 'fpsAllOn', 'fpsAll'),
+    ...fpsPair('메뉴에서의', 'fpsMenuOn', 'fpsMenu'),
+    ...fpsPair('백그라운드에서의', 'fpsBgOn', 'fpsBg'),
+    ...fpsPair('배터리 사용 시', 'fpsBatOn', 'fpsBat'),
     { label: 'FPS 표시', value: () => (settings.fpsShow ? '켜짐' : '꺼짐'), change: () => { settings.fpsShow = settings.fpsShow ? 0 : 1 } },
     { label: '렌더 해상도', value: () => RES_NAMES[settings.renderRes] ?? RES_NAMES[0], change: d => { settings.renderRes = clamp(settings.renderRes + d, 0, 2) } },
     { label: '플레이 배경', value: () => (settings.bg ? '켜짐' : '꺼짐'), change: () => { settings.bg = settings.bg ? 0 : 1 } },
@@ -104,9 +113,16 @@ const DESC: Record<string, string> = {
   '판정 오프셋': '내가 치는 타이밍의 습관을 맞춥니다. SLOW가 많이 나오면 +, FAST가 많으면 − 로 맞춥니다. 결과 화면의 O 키로 자동 적용할 수도 있습니다.',
   '타격음': '플레이 중 노트를 칠 때 나는 "톡" 소리의 크기입니다. 곡이 안 들리거나 거슬리면 약으로 줄이거나 끄세요.',
   '효과음': '메뉴를 움직이거나 고를 때, 결과 화면에서 나는 소리입니다. 플레이 중 타격음은 위의 "타격음" 항목이 따로 정합니다.',
-  '프레임 제한': '화면을 초당 몇 번까지 그릴지 정합니다. ←→로 자주 쓰는 값을 고르거나, Enter를 눌러 10~1000 사이 숫자를 직접 쓰세요. 비워서 Enter를 누르면 제한 없음(모니터 주사율에 맞춤)입니다. 숫자를 쓰면 수직동기가 꺼져 주사율보다 높게도 그리지만 화면이 찢어져 보일 수 있고, 게임을 다시 켠 뒤 적용됩니다.',
-  '창 비율': '창모드일 때 게임 창의 모양입니다. 16:9, 16:10, 4:3, 21:9 중에서 고릅니다. 전체화면 설정과는 따로 저장되고, 창모드로 바꾸거나 이 값을 바꾸면 창 크기가 바로 맞춰집니다. 창을 직접 끌어 키워도 됩니다.',
-  '화면 늘이기': '끄면 게임 화면은 항상 16:9 원본 비율로 그려지고 남는 곳은 검은 띠입니다. 켜면 창(또는 전체화면)을 꽉 채우도록 늘려 그립니다. 창 비율을 16:9가 아닌 것으로 쓸 때 검은 띠를 없애려면 켜세요. 화면이 늘어나 보입니다.',
+  '해상도': '창 모드일 때 게임 창의 크기입니다. 16:9, 16:10, 4:3, 21:9 비율의 크기 중에서 고르며, 모니터보다 크면 모니터 크기로 줄어듭니다. 전체화면과 전체화면 창모드는 모니터 해상도를 씁니다. 창을 직접 끌어 키워도 됩니다.',
+  '종횡비 설정': '레터박스는 게임 화면을 항상 16:9 원본 비율로 그리고 남는 곳을 검은 띠로 둡니다. 채우기는 창(또는 전체화면)을 꽉 채우도록 늘려 그리며, 창이 16:9가 아니면 화면이 늘어나 보입니다.',
+  '모든 상황에서의 FPS 제한': '켜면 언제나 아래 최대 FPS를 넘지 않게 그립니다. 끄면 모니터 주사율에 맞춥니다. 켠 제한은 수직동기를 꺼서 주사율보다 높게도 그리지만 화면이 찢어져 보일 수 있으며, 게임을 다시 켠 뒤 적용됩니다.',
+  '모든 상황에서의 최대 FPS': '←→로 10씩 바꾸거나 Enter를 눌러 10~1000 사이 숫자를 직접 쓰세요.',
+  '메뉴에서의 FPS 제한': '곡 선택·설정 같은 메뉴 화면에서만 적용되는 제한입니다. 플레이 중에는 적용되지 않습니다. 메뉴에서 PC가 뜨거워지거나 팬이 돌면 켜서 낮추세요.',
+  '메뉴에서의 최대 FPS': '←→로 10씩 바꾸거나 Enter를 눌러 숫자를 직접 쓰세요.',
+  '백그라운드에서의 FPS 제한': '게임 창이 다른 창 뒤에 있거나 선택되지 않았을 때만 적용되는 제한입니다. 다른 일을 하는 동안 PC 부담을 줄입니다.',
+  '백그라운드에서의 최대 FPS': '←→로 10씩 바꾸거나 Enter를 눌러 숫자를 직접 쓰세요.',
+  '배터리 사용 시 FPS 제한': '노트북이 전원 없이 배터리로 돌아갈 때만 적용되는 제한입니다. 전원을 연결하면 풀립니다.',
+  '배터리 사용 시 최대 FPS': '←→로 10씩 바꾸거나 Enter를 눌러 숫자를 직접 쓰세요.',
   'FPS 표시': '화면 오른쪽 위에 지금 초당 프레임 수를 보여 줍니다. 렉이 걸리는지 볼 때 켜세요.',
   '렌더 해상도': '게임 화면을 그리는 해상도의 상한입니다. 자동은 화면에 맞추되 느려지면 스스로 낮춥니다. 4K 화면이 버벅이면 1080p나 720p로 고정하세요.',
   '창 벗어나면 일시정지': '다른 창으로 넘어가거나 창이 가려지면 플레이를 자동으로 일시정지합니다. 대결·래더에서는 항상 꺼져 있습니다.',
