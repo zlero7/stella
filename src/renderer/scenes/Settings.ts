@@ -18,6 +18,7 @@ const SCREENS = ['창모드', '전체화면 창모드', '전체화면']
 // 창모드 해상도 목록: Rust의 WIN_RES와 같은 순서 [가로, 세로, 비율]
 const RES_LIST: [number, number, string][] = [[1280, 720, '16:9'], [1600, 900, '16:9'], [1920, 1080, '16:9'], [2560, 1440, '16:9'], [1280, 800, '16:10'], [1680, 1050, '16:10'], [1920, 1200, '16:10'], [1024, 768, '4:3'], [1280, 960, '4:3'], [1600, 1200, '4:3'], [2560, 1080, '21:9'], [3440, 1440, '21:9']]
 const S = settings as unknown as Record<string, number>
+const vsyncAtLaunch = settings.vsync // 수직 동기화는 다시 켜야 적용되므로, 켤 때의 값과 달라졌는지 본다
 let MONS: string[] = [] // 연결된 모니터 이름들 (앱에서만 얻는다)
 const refreshMons = () => { void window.api?.monitors?.().then(v => { MONS = v }).catch(() => {}) }
 refreshMons()
@@ -35,7 +36,7 @@ const applyScreen = () => window.api?.setScreen?.(settings.screen, settings.winR
 const visibleMs = () => Math.round((590 / (settings.scroll * 100)) * 1000) // 노트가 나타나서 판정선에 닿기까지(ms). Play의 판정선 위치와 같은 590px 기준
 
 // 분류마다 항목을 묶는다 (왼쪽에서 분류, 오른쪽에서 항목). d = 방향키로 바꾼 방향(±1), 키 항목은 Enter로 다시 지정
-interface Item { label: string; off?(): boolean; value(): string; change?(d: number): void; bind?: number; frac?(): number; go?: string; opts?: string[]; idx?(): number; pick?(i: number): void; edit?: { get(): string; set(v: string): void } } // frac: 0~1 값이면 값 칸에 막대로 보여 준다 · bind: 키 설정 화면에서 열 키 수
+interface Item { label: string; off?(): boolean; value(): string; change?(d: number): void; bind?: number; frac?(): number; go?: string; act?: () => void; opts?: string[]; idx?(): number; pick?(i: number): void; edit?: { get(): string; set(v: string): void } } // frac: 0~1 값이면 값 칸에 막대로 보여 준다 · bind: 키 설정 화면에서 열 키 수
 // 노트 색상은 플레이에서 실제로 쓰이는 스킨이 스틸일 때만 반영된다 (다른 스킨은 스킨 고유 색을 쓴다. 잠긴 스킨은 스틸로 대신 그려진다)
 const steelSkin = () => gearOf(settings.gearSkin, prof.v).id === 'steel'
 // 이펙터(미러·랜덤·페이드·판정 강도): 곡 선택의 이펙터 패널(Space)도 같은 항목을 쓴다
@@ -83,7 +84,8 @@ const CATS: { name: string; subs: { name: string; pv?: boolean; stats?: boolean;
       { label: '배경 블러', value: () => (settings.bgBlur ? '켜짐' : '꺼짐'), change: () => { settings.bgBlur = settings.bgBlur ? 0 : 1 } },
       { label: '글로우 효과', value: () => (settings.glowFx ? '켜짐' : '꺼짐'), change: () => { settings.glowFx = settings.glowFx ? 0 : 1 } },
       { label: '이펙트', value: () => FX[settings.fx] ?? FX[2], change: d => { settings.fx = clamp(settings.fx + d, 0, 2) } },
-      { label: '키빔 길이', value: () => ['끔', '짧게', '보통', '길게'][settings.beam] ?? '보통', change: d => { settings.beam = clamp(settings.beam + d, 0, 3) } }
+      { label: '키빔 길이', value: () => ['끔', '짧게', '보통', '길게'][settings.beam] ?? '보통', change: d => { settings.beam = clamp(settings.beam + d, 0, 3) } },
+      { label: '게임 다시 시작', act: () => window.api?.restart?.(), value: () => (settings.vsync !== vsyncAtLaunch ? '수직 동기화를 적용하려면 Enter' : '다시 켜야 적용되는 설정용') }
     ] },
     { name: '화면', pv: true, items: [
       { label: '플레이 배경', value: () => (settings.bg ? '켜짐' : '꺼짐'), change: () => { settings.bg = settings.bg ? 0 : 1 } },
@@ -194,6 +196,7 @@ const DESC: Record<string, string> = {
   '배경 블러': '플레이 배경 영상·그림을 흐리게 처리합니다. 끄면 배경이 선명해지고 계산이 크게 줄어 느린 PC에서 도움이 됩니다.',
   '글로우 효과': '노트·스킨·이펙트 둘레의 은은한 번짐 효과입니다. 끄면 화면이 조금 단조로워지는 대신 가장 큰 부담이 사라집니다.',
   '프레임 폭주 방지': '수직 동기화를 끈 채 FPS 제한이 없으면 프레임이 수백~1000까지 치솟아 렉이 생깁니다. 켜 두면 300 FPS를 넘게 달리는 걸 감지해 240으로 자동으로 묶습니다. 끄면 정말 제한 없이 그리지만 렉이 생길 수 있습니다. 수직 동기화가 켜져 있으면 모니터 주사율이 한계이므로 이 설정과 상관없습니다.',
+  '게임 다시 시작': '수직 동기화처럼 다시 켜야 적용되는 설정을 바꾼 뒤 누르세요. Enter를 누르면 게임이 꺼졌다 바로 다시 켜집니다. 설정은 저장되어 있어 그대로 유지됩니다.',
   'FPS 표시': '화면 오른쪽 위에 지금 초당 프레임 수를 겹쳐 보여 줍니다. 플레이 중에도 보입니다.',
   '프레임 시간 표시': '프레임 하나를 그리는 데 걸린 평균 시간(ms)과 최근 가장 길었던 시간을 화면에 겹쳐 보여 줍니다. 이 값이 들쭉날쭉하면 화면이 끊겨 보입니다.',
   '프레임 그래프 표시': '최근 프레임 간격을 막대로 화면에 겹쳐 그립니다. 초록은 60fps 안팎, 노랑은 느림, 빨강은 끊김입니다.',
@@ -307,7 +310,7 @@ export const Settings = (sm: SceneManager): Scene => {
       mine.forEach((fi, r) => {
         const y = 134 + r * (RH + GAP)
         const it = FLAT[fi].item, on = fi === sel, vx = X + LW + 14, vw = W - LW - 14
-        hit(X, y, W, RH, () => { if (sel !== fi) editing = false; sel = fi; if (on && it.go) press('Enter') }, () => { if (!editing) sel = fi })
+        hit(X, y, W, RH, () => { if (sel !== fi) editing = false; sel = fi; if (on && (it.go || it.act)) press('Enter') }, () => { if (!editing) sel = fi })
         const k = ease('opt' + fi, on)
         optRow(g, X + 10 * k, y, W - 10 * k, RH, k, LW + 4 - 10 * k)
         g.font = `${on ? 800 : 600} 18px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(it.label, X + 30 + 10 * k, y + RH / 2 + 6)
@@ -333,7 +336,7 @@ export const Settings = (sm: SceneManager): Scene => {
           const ws = keys.map(k2 => Math.max(g.measureText(keyLabel(k2)).width + 18, 30)), total = ws.reduce((a, b) => a + b + 6, -6)
           let kx = mid - total / 2
           keys.forEach((k2, i) => { pill(g, kx, y + (RH - 28) / 2, ws[i], 28, '#fff'); g.fillStyle = '#061224'; g.textAlign = 'center'; g.fillText(keyLabel(k2), kx + ws[i] / 2, y + RH / 2 + 6); g.textAlign = 'left'; kx += ws[i] + 6 })
-        } else if (it.go) {
+        } else if (it.go || it.act) {
           g.font = `800 16px ${FONT}`; g.fillStyle = hot; g.textAlign = 'center'; g.fillText(`${it.value()}  ▶`, mid, y + RH / 2 + 6); g.textAlign = 'left'
         } else {
           g.font = `800 18px ${FONT}`; g.fillStyle = it.off?.() ? 'rgba(255,255,255,.4)' : hot; g.textAlign = 'center'; g.fillText(editing && on && it.edit ? `${buf}${Math.floor(performance.now() / 450) % 2 ? '' : '|'}${buf ? '' : '  (비우면 제한 없음)'}  — Enter 확인 · Esc 취소` : fit(g, it.value(), vw - 120), mid, y + RH / 2 + 6)
@@ -394,6 +397,7 @@ export const Settings = (sm: SceneManager): Scene => {
       else if (e.key === 'ArrowUp') sel = mine[(at + mine.length - 1) % mine.length]
       else if (e.key === 'Enter' && FLAT[sel].item.go) open(FLAT[sel].item)
       else if (e.key === 'Enter' && FLAT[sel].item.edit) startEdit()
+      else if (e.key === 'Enter' && FLAT[sel].item.act) FLAT[sel].item.act!()
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { FLAT[sel].item.change?.(e.key === 'ArrowRight' ? 1 : -1); saveSettings() }
     }
   }

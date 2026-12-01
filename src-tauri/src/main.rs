@@ -236,6 +236,10 @@ fn set_screen_mode(app: tauri::AppHandle, mode: u8, res: Option<u8>, mon: Option
 #[tauri::command]
 fn quit(app: tauri::AppHandle) { app.exit(0); }
 
+// 설정을 바꾼 뒤 다시 켜야 적용되는 항목(수직 동기화 등)을 위해 앱을 껐다 켠다
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) { app.restart() }
+
 fn mime(p: &Path) -> &'static str {
     match ext_of(&p.to_string_lossy()).as_str() {
         "mp4" => "video/mp4", "mp3" => "audio/mpeg", "wav" => "audio/wav", "ogg" => "audio/ogg", "flac" => "audio/flac",
@@ -299,7 +303,7 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol("song", |_ctx, req, responder| {
             std::thread::spawn(move || responder.respond(serve(&req)));
         })
-        .invoke_handler(tauri::generate_handler![songs_scan, songs_read, songs_write, songs_put, state_save, quit, update_install, set_screen_mode, list_monitors, net_host, net_join, net_send, net_close, net_ips])
+        .invoke_handler(tauri::generate_handler![songs_scan, songs_read, songs_write, songs_put, state_save, quit, restart_app, update_install, set_screen_mode, list_monitors, net_host, net_join, net_send, net_close, net_ips])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             fs::create_dir_all(&dir)?;
