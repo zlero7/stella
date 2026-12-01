@@ -13,20 +13,23 @@ const off = (v = 0) => `${v > 0 ? '+' : ''}${v}`
 const FX = ['끔', '약', '보통']
 const HITS = FX
 const SCREENS = ['창모드', '전체화면 창모드', '전체화면']
-const FPS_NAMES = ['제한 없음', '30', '60', '90', '120', '144', '165', '240']
+const RATIOS = ['16:9', '16:10', '4:3', '21:9']
+const FPS_STEPS = [0, 30, 60, 90, 120, 144, 165, 240] // ←→로 고르는 값 (0 = 제한 없음). 그 밖의 값은 Enter로 직접 쓴다
 const RES_NAMES = ['자동', '1080p', '720p']
 const RESUME = [0, 1, 3, 5]
-const applyScreen = () => window.api?.setScreen?.(settings.screen) // 화면 모드를 바로 적용한다 (Rust가 창을 바꾼다)
+const applyScreen = () => window.api?.setScreen?.(settings.screen, settings.winRatio) // 화면 모드를 바로 적용한다 (Rust가 창을 바꾼다)
 const visibleMs = () => Math.round((590 / (settings.scroll * 100)) * 1000) // 노트가 나타나서 판정선에 닿기까지(ms). Play의 판정선 위치와 같은 590px 기준
 
 // 분류마다 항목을 묶는다 (왼쪽에서 분류, 오른쪽에서 항목). d = 방향키로 바꾼 방향(±1), 키 항목은 Enter로 다시 지정
-interface Item { label: string; off?(): boolean; value(): string; change?(d: number): void; bind?: number; frac?(): number; go?: string } // frac: 0~1 값이면 값 칸에 막대로 보여 준다 · bind: 키 설정 화면에서 열 키 수
+interface Item { label: string; off?(): boolean; value(): string; change?(d: number): void; bind?: number; frac?(): number; go?: string; edit?: { get(): string; set(v: string): void } } // frac: 0~1 값이면 값 칸에 막대로 보여 준다 · bind: 키 설정 화면에서 열 키 수
 // 노트 색상은 플레이에서 실제로 쓰이는 스킨이 스틸일 때만 반영된다 (다른 스킨은 스킨 고유 색을 쓴다. 잠긴 스킨은 스틸로 대신 그려진다)
 const steelSkin = () => gearOf(settings.gearSkin, prof.v).id === 'steel'
 const CATS: { name: string; items: Item[] }[] = [
   { name: 'DISPLAY', items: [
     { label: '화면 모드', value: () => SCREENS[settings.screen] ?? SCREENS[2], change: d => { settings.screen = (settings.screen + d + 3) % 3; applyScreen() } },
-    { label: '프레임 제한', value: () => settings.fpsCap ? `${FPS_NAMES[settings.fpsCap]} FPS` : FPS_NAMES[0], change: d => { settings.fpsCap = clamp(settings.fpsCap + d, 0, FPS_NAMES.length - 1) } },
+    { label: '창 비율', value: () => RATIOS[settings.winRatio] ?? RATIOS[0], change: d => { settings.winRatio = clamp(settings.winRatio + d, 0, RATIOS.length - 1); applyScreen() } },
+    { label: '화면 늘이기', value: () => (settings.stretch ? '창에 꽉 채움' : '원본 비율'), change: () => { settings.stretch = settings.stretch ? 0 : 1 } },
+    { label: '프레임 제한', edit: { get: () => String(settings.fpsMax || ''), set: v => { settings.fpsMax = +v >= 10 ? clamp(+v, 10, 1000) : 0 } }, value: () => (settings.fpsMax ? `${settings.fpsMax} FPS` : '제한 없음'), change: d => { const c = settings.fpsMax; settings.fpsMax = d > 0 ? FPS_STEPS.find(p => p > c) ?? c : [...FPS_STEPS].reverse().find(p => p < c) ?? 0 } },
     { label: 'FPS 표시', value: () => (settings.fpsShow ? '켜짐' : '꺼짐'), change: () => { settings.fpsShow = settings.fpsShow ? 0 : 1 } },
     { label: '렌더 해상도', value: () => RES_NAMES[settings.renderRes] ?? RES_NAMES[0], change: d => { settings.renderRes = clamp(settings.renderRes + d, 0, 2) } },
     { label: '플레이 배경', value: () => (settings.bg ? '켜짐' : '꺼짐'), change: () => { settings.bg = settings.bg ? 0 : 1 } },
@@ -101,7 +104,9 @@ const DESC: Record<string, string> = {
   '판정 오프셋': '내가 치는 타이밍의 습관을 맞춥니다. SLOW가 많이 나오면 +, FAST가 많으면 − 로 맞춥니다. 결과 화면의 O 키로 자동 적용할 수도 있습니다.',
   '타격음': '플레이 중 노트를 칠 때 나는 "톡" 소리의 크기입니다. 곡이 안 들리거나 거슬리면 약으로 줄이거나 끄세요.',
   '효과음': '메뉴를 움직이거나 고를 때, 결과 화면에서 나는 소리입니다. 플레이 중 타격음은 위의 "타격음" 항목이 따로 정합니다.',
-  '프레임 제한': '화면을 초당 몇 번까지 그릴지 정합니다. 모니터 주사율보다 높게는 안 됩니다. 노트북 배터리나 발열이 신경 쓰이면 60으로 낮추세요.',
+  '프레임 제한': '화면을 초당 몇 번까지 그릴지 정합니다. ←→로 자주 쓰는 값을 고르거나, Enter를 눌러 10~1000 사이 숫자를 직접 쓰세요. 비워서 Enter를 누르면 제한 없음(모니터 주사율에 맞춤)입니다. 숫자를 쓰면 수직동기가 꺼져 주사율보다 높게도 그리지만 화면이 찢어져 보일 수 있고, 게임을 다시 켠 뒤 적용됩니다.',
+  '창 비율': '창모드일 때 게임 창의 모양입니다. 16:9, 16:10, 4:3, 21:9 중에서 고릅니다. 전체화면 설정과는 따로 저장되고, 창모드로 바꾸거나 이 값을 바꾸면 창 크기가 바로 맞춰집니다. 창을 직접 끌어 키워도 됩니다.',
+  '화면 늘이기': '끄면 게임 화면은 항상 16:9 원본 비율로 그려지고 남는 곳은 검은 띠입니다. 켜면 창(또는 전체화면)을 꽉 채우도록 늘려 그립니다. 창 비율을 16:9가 아닌 것으로 쓸 때 검은 띠를 없애려면 켜세요. 화면이 늘어나 보입니다.',
   'FPS 표시': '화면 오른쪽 위에 지금 초당 프레임 수를 보여 줍니다. 렉이 걸리는지 볼 때 켜세요.',
   '렌더 해상도': '게임 화면을 그리는 해상도의 상한입니다. 자동은 화면에 맞추되 느려지면 스스로 낮춥니다. 4K 화면이 버벅이면 1080p나 720p로 고정하세요.',
   '창 벗어나면 일시정지': '다른 창으로 넘어가거나 창이 가려지면 플레이를 자동으로 일시정지합니다. 대결·래더에서는 항상 꺼져 있습니다.',
@@ -163,7 +168,9 @@ const ICONS = ['display', 'game', 'game', 'display', 'sound', 'control'] as cons
 export const optionItems = () => CATS.find(c => c.name === 'OPTION')!.items
 
 export const Settings = (sm: SceneManager): Scene => {
-  let sel = 0, back = 'title', backData: unknown, since = 0
+  let sel = 0, back = 'title', backData: unknown, since = 0, editing = false, buf = '' // editing: 숫자를 직접 쓰는 중 (프레임 제한)
+  const startEdit = () => { editing = true; buf = FLAT[sel].item.edit!.get() }
+  const endEdit = (ok: boolean) => { if (ok) { FLAT[sel].item.edit!.set(buf); saveSettings() } editing = false }
   const open = (item: Item) => sm.go(item.go!, { back, backData, keys: item.bind })
   const jump = (d: number) => { sel = firstOf((FLAT[sel].ci + d + CATS.length) % CATS.length); since = performance.now() }
 
@@ -198,12 +205,12 @@ export const Settings = (sm: SceneManager): Scene => {
       // 항목: 비스듬한 띠. 고른 띠는 주황, 값은 ◀ ▶ 사이 또는 칸이 나뉜 막대
       const VIS = 7, top = mine.length > VIS ? clamp(mine.indexOf(sel) - 3, 0, mine.length - VIS) : 0, shown = mine.slice(top, top + VIS) // 항목이 7개를 넘으면 고른 항목 둘레로 스크롤한다
       g.fillStyle = ICE; g.font = `700 13px ${FONT}`; g.textAlign = 'right'
-      if (top > 0) g.fillText('▲ 위에 더 있음', X + W, 128)
-      if (top + VIS < mine.length) g.fillText('▼ 아래에 더 있음', X + W, 134 + VIS * (RH + GAP) - 2)
+      if (top > 0) g.fillText(`▲ 위에 ${top}개 더`, X + W, 112) // 분류 이름 줄의 오른쪽 빈 곳
+      if (top + VIS < mine.length) g.fillText(`▼ 아래에 ${mine.length - top - VIS}개 더`, X + W, 134 + VIS * (RH + GAP) + 10) // 마지막 줄과 INFO 카드 사이
       g.textAlign = 'left'
       shown.forEach((fi, r) => {
         const it = FLAT[fi].item, on = fi === sel, y = 134 + r * (RH + GAP), vx = X + LW + 14, vw = W - LW - 14
-        hit(X, y, W, RH, () => { sel = fi; if (on && it.go) press('Enter') }, () => { sel = fi })
+        hit(X, y, W, RH, () => { if (sel !== fi) editing = false; sel = fi; if (on && it.go) press('Enter') }, () => { if (!editing) sel = fi })
         const k = ease('opt' + fi, on)
         optRow(g, X + 10 * k, y, W - 10 * k, RH, k, LW + 4 - 10 * k)
         g.font = `${on ? 800 : 600} 18px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(it.label, X + 30 + 10 * k, y + 31)
@@ -221,19 +228,19 @@ export const Settings = (sm: SceneManager): Scene => {
         } else if (it.go) {
           g.font = `800 16px ${FONT}`; g.fillStyle = hot; g.textAlign = 'center'; g.fillText(`${it.value()}  ▶`, mid, y + 31); g.textAlign = 'left'
         } else {
-          g.font = `800 18px ${FONT}`; g.fillStyle = it.off?.() ? 'rgba(255,255,255,.4)' : hot; g.textAlign = 'center'; g.fillText(fit(g, it.value(), vw - 120), mid, y + 31)
+          g.font = `800 18px ${FONT}`; g.fillStyle = it.off?.() ? 'rgba(255,255,255,.4)' : hot; g.textAlign = 'center'; g.fillText(editing && on && it.edit ? `${buf}${Math.floor(performance.now() / 450) % 2 ? '' : '|'}${buf ? '' : '  (비우면 제한 없음)'}  — Enter 확인 · Esc 취소` : fit(g, it.value(), vw - 120), mid, y + 31)
           if (it.change && !it.off?.()) { g.globalAlpha = on ? 1 : 0.35; chevron(g, vx + 28, y + RH / 2, -1, hot); chevron(g, vx + vw - 28, y + RH / 2, 1, hot); g.globalAlpha = 1 }
           g.textAlign = 'left'
         }
         if (it.change) {
           hit(vx, y, 60, RH, () => { sel = fi; it.change!(-1); saveSettings() })
           hit(vx + vw - 60, y, 60, RH, () => { sel = fi; it.change!(1); saveSettings() })
-          if (!it.frac) hit(vx + 60, y, vw - 120, RH, () => { sel = fi; it.change!(1); saveSettings() }) // 켜짐/꺼짐처럼 단순한 값은 값을 눌러도 바뀐다
+          if (!it.frac) hit(vx + 60, y, vw - 120, RH, () => { sel = fi; if (it.edit) { if (!editing) startEdit() } else { it.change!(1); saveSettings() } }) // 켜짐/꺼짐처럼 단순한 값은 값을 눌러도 바뀐다
         }
       })
 
       // 아래: 고른 항목 설명
-      const iy = 134 + shown.length * (RH + GAP) + 10
+      const iy = 134 + shown.length * (RH + GAP) + (mine.length > VIS ? 24 : 10)
       if (iy < 600) {
         card(g, X, iy, W, Math.min(660 - iy, 124), 'INFO')
         g.font = `15px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'left'
@@ -252,12 +259,20 @@ export const Settings = (sm: SceneManager): Scene => {
       for (const [k, label, real] of [['↑↓', '선택', null], ['←→', '변경', null], ['Tab', '분류', undefined], ['Enter', '선택', undefined], ['Esc', '닫기', undefined]] as [string, string, string | null | undefined][]) hx = chip(g, hx, 690, k, label, '#fff', real)
     },
     keydown(e) {
+      if (editing) { // 숫자 입력 중에는 다른 키가 장면을 건드리지 않게 여기서 다 받는다
+        if (e.key === 'Enter') endEdit(true)
+        else if (e.key === 'Escape') endEdit(false)
+        else if (e.key === 'Backspace') buf = buf.slice(0, -1)
+        else if (/^[0-9]$/.test(e.key) && buf.length < 4) buf += e.key
+        return
+      }
       if (e.key === 'Escape') { sm.go(back, backData); return }
       if (e.key === 'Tab') { e.preventDefault(); jump(e.shiftKey ? -1 : 1); return }
       const mine = FLAT.map((f, i) => (f.ci === FLAT[sel].ci ? i : -1)).filter(i => i >= 0), at = mine.indexOf(sel)
       if (e.key === 'ArrowDown') sel = mine[(at + 1) % mine.length]
       else if (e.key === 'ArrowUp') sel = mine[(at + mine.length - 1) % mine.length]
       else if (e.key === 'Enter' && FLAT[sel].item.go) open(FLAT[sel].item)
+      else if (e.key === 'Enter' && FLAT[sel].item.edit) startEdit()
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { FLAT[sel].item.change?.(e.key === 'ArrowRight' ? 1 : -1); saveSettings() }
     }
   }

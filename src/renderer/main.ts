@@ -59,7 +59,7 @@ const pos = (e: MouseEvent) => {
 
 addEventListener('keydown', e => {
   if (e.altKey && e.key === 'F4') { window.api?.quit(); return } // Alt+F4: 아래에서 F4를 막기 전에 닫는다 (장면의 F4 기능도 건드리지 않는다)
-  if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) { settings.screen = settings.screen === 2 ? 0 : 2; saveSettings(); window.api?.setScreen(settings.screen) } return } // F11: 전체화면 ↔ 창모드
+  if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) { settings.screen = settings.screen === 2 ? 0 : 2; saveSettings(); window.api?.setScreen(settings.screen, settings.winRatio) } return } // F11: 전체화면 ↔ 창모드
   if (/^F([1-9]|10)$/.test(e.key)) e.preventDefault() // WebView2가 F3(검색)·F5(새로고침) 같은 키를 가로채지 않게
   sm.keydown(e)
 })
@@ -91,16 +91,18 @@ addEventListener('mousemove', e => { [mouse.x, mouse.y] = pos(e) })
 let cap = 3840, frameMs = 16.7, lastT = 0, slow = 0, loweredAt = 0, retried = false
 function fitCanvas() {
   const w = Math.min(cap, [3840, 1920, 1280][settings.renderRes] ?? 3840, Math.max(1280, Math.round(cv.clientWidth * devicePixelRatio)))
-  if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * 9 / 16) }
-  g.setTransform(w / 1280, 0, 0, w / 1280, 0, 0)
+  if (cv.width !== w) cv.width = w
+  const h = settings.stretch ? Math.max(1, Math.round(cv.clientHeight * devicePixelRatio)) : Math.round(w * 9 / 16) // 늘이기: 창 모양 그대로 그려 화면이 창을 꽉 채운다
+  if (cv.height !== h) cv.height = h
+  g.setTransform(w / 1280, 0, 0, h / 720, 0, 0)
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high' // 기본값(low)은 큰 커버·배경을 줄여 그릴 때 가장자리가 계단져 보인다. 캔버스 크기를 바꾸면 초기화되므로 매 프레임 지정
   const now = performance.now(), dt = now - lastT; lastT = now
   if (dt < 100) { frameMs += (dt - frameMs) * 0.05; slow = frameMs > 22 ? slow + 1 : 0; if (slow > 120 && cap > 1920) { cap = cap > 2560 ? 2560 : 1920; slow = 0; frameMs = 16.7; loweredAt = now } }
   if (cap < 3840 && !retried && loweredAt && now - loweredAt > 60000) { cap = cap < 2560 ? 2560 : 3840; retried = true; frameMs = 16.7; slow = 0 } // 창이 가려졌다 돌아온 큰 dt는 느린 탓이 아니므로 제외
 }
-const FPS_CAPS = [0, 30, 60, 90, 120, 144, 165, 240] // 설정의 '프레임 제한' 칸 번호 → fps (0 = 제한 없음)
 startLoop(dt => sm.update(dt), () => {
-  loop.cap = FPS_CAPS[settings.fpsCap] ?? 0
+  loop.cap = settings.fpsMax // 0 = 제한 없음
+  document.body.classList.toggle('stretch', !!settings.stretch)
   fitCanvas(); clearHits(); sm.render(g); drawPointer(g, !!hitAt(mouse.x, mouse.y))
   if (settings.fpsShow) { g.save(); g.font = '700 15px sans-serif'; g.textAlign = 'right'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(1280 - 78, 6, 72, 24); g.fillStyle = loop.fps >= 55 ? '#8dff9b' : '#ffd36b'; g.fillText(`${loop.fps} FPS`, 1280 - 12, 24); g.restore() }
 })
