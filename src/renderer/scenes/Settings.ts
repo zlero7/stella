@@ -72,7 +72,8 @@ const CATS: { name: string; subs: { name: string; pv?: boolean; stats?: boolean;
       fpsRow('모든 상황에서의 FPS 제한', 'fpsAllOn', 'fpsAll'),
       fpsRow('메뉴에서의 FPS 제한', 'fpsMenuOn', 'fpsMenu'),
       fpsRow('백그라운드에서의 FPS 제한', 'fpsBgOn', 'fpsBg'),
-      fpsRow('배터리 사용 시 FPS 제한', 'fpsBatOn', 'fpsBat')
+      fpsRow('배터리 사용 시 FPS 제한', 'fpsBatOn', 'fpsBat'),
+      { label: '프레임 폭주 방지', value: () => (settings.fpsGuard ? '켜짐' : '꺼짐'), change: () => { settings.fpsGuard = settings.fpsGuard ? 0 : 1 } }
     ] },
     { name: '그래픽 품질', pv: true, items: [
       { label: '그래픽 프리셋', opts: ['높음', '중간', '낮음'], idx: () => presetIdx(), pick: i => applyPreset(i), value: () => ['높음', '중간', '낮음'][presetIdx()] ?? '사용자 설정' },
@@ -192,6 +193,7 @@ const DESC: Record<string, string> = {
   '이미지 부드러움': '큰 그림(배경·표지)을 줄여 그릴 때 가장자리를 얼마나 매끄럽게 다듬을지입니다. 높음이 가장 선명하고, 낮음이 가장 가볍습니다.',
   '배경 블러': '플레이 배경 영상·그림을 흐리게 처리합니다. 끄면 배경이 선명해지고 계산이 크게 줄어 느린 PC에서 도움이 됩니다.',
   '글로우 효과': '노트·스킨·이펙트 둘레의 은은한 번짐 효과입니다. 끄면 화면이 조금 단조로워지는 대신 가장 큰 부담이 사라집니다.',
+  '프레임 폭주 방지': '수직 동기화를 끈 채 FPS 제한이 없으면 프레임이 수백~1000까지 치솟아 렉이 생깁니다. 켜 두면 300 FPS를 넘게 달리는 걸 감지해 240으로 자동으로 묶습니다. 끄면 정말 제한 없이 그리지만 렉이 생길 수 있습니다. 수직 동기화가 켜져 있으면 모니터 주사율이 한계이므로 이 설정과 상관없습니다.',
   'FPS 표시': '화면 오른쪽 위에 지금 초당 프레임 수를 겹쳐 보여 줍니다. 플레이 중에도 보입니다.',
   '프레임 시간 표시': '프레임 하나를 그리는 데 걸린 평균 시간(ms)과 최근 가장 길었던 시간을 화면에 겹쳐 보여 줍니다. 이 값이 들쭉날쭉하면 화면이 끊겨 보입니다.',
   '프레임 그래프 표시': '최근 프레임 간격을 막대로 화면에 겹쳐 그립니다. 초록은 60fps 안팎, 노랑은 느림, 빨강은 끊김입니다.',

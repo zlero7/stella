@@ -118,6 +118,7 @@ const fpsLimit = () => {
 }
 startLoop(dt => sm.update(dt), () => {
   loop.cap = fpsLimit()
+  loop.guard = !!settings.fpsGuard
   document.body.classList.toggle('stretch', !!settings.stretch)
   fitCanvas(); clearHits(); sm.render(g); drawPointer(g, !!hitAt(mouse.x, mouse.y))
   drawStatsHud(g)
