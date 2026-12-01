@@ -309,7 +309,7 @@ fn main() {
             let init = format!("window.__STATE__ = {};", serde_json::to_string(&map)?);
             // 저장된 화면 모드(설정의 screen)로 시작한다. 처음이면 전체화면. 깜박임 없이 처음부터 그 모양으로 연다
             let saved = map.get("rg.settings").and_then(|t| serde_json::from_str::<Value>(t).ok());
-            let fps_cap = saved.as_ref().map_or(false, |v| ["fpsAllOn", "fpsMenuOn", "fpsBgOn", "fpsBatOn"].iter().any(|k| v[*k].as_u64().unwrap_or(0) > 0));
+            let vsync_off = saved.as_ref().and_then(|v| v["vsync"].as_u64()).map_or(false, |x| x == 0);
             let res = saved.as_ref().and_then(|v| v["winRes"].as_u64()).unwrap_or(0) as u8;
             let mon = saved.as_ref().and_then(|v| v["monitor"].as_u64()).unwrap_or(0) as u8;
             let mode = map.get("rg.settings").and_then(|t| serde_json::from_str::<Value>(t).ok()).and_then(|v| v["screen"].as_u64()).unwrap_or(2) as u8;
@@ -319,8 +319,8 @@ fn main() {
                 .fullscreen(mode == 2).decorations(mode != 1).initialization_script(init);
             // 서버(Cloudflare 터널)에서 곡을 받을 때 HTTP/3(QUIC)가 막혀 초당 수십 KB로 느려지는 PC가 있다: QUIC를 끄고 TCP(HTTP/2)로만 받는다. 앞 부분은 Tauri 기본 인자
             #[cfg(windows)]
-            // FPS 제한을 하나라도 켠 경우에만 WebView2의 프레임 제한과 수직동기를 끈다: 끄지 않으면 모니터 주사율(60Hz면 60)을 넘지 못한다. 상한은 게임 쪽 루프가 지킨다. 설정을 바꾼 뒤 다시 켜야 적용된다
-            let builder = builder.additional_browser_args(if fps_cap { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic --disable-frame-rate-limit --disable-gpu-vsync" } else { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic" });
+            // 설정에서 수직 동기화를 끈 경우에만 WebView2의 프레임 제한과 수직동기를 끈다: 끄지 않으면 모니터 주사율(60Hz면 60)을 넘지 못한다. 상한은 게임 쪽 루프가 지킨다. 설정을 바꾼 뒤 다시 켜야 적용된다
+            let builder = builder.additional_browser_args(if vsync_off { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic --disable-frame-rate-limit --disable-gpu-vsync" } else { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic" });
             let win = builder.build()?;
             if mode == 1 || mon > 0 || (mode == 0 && res > 0) { let _ = apply_screen(&win, mode, res, mon); }
             Ok(())

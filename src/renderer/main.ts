@@ -30,6 +30,9 @@ import { drawPointer, pointerDown, pointerLeave, pointerMove } from './render/po
 const cv = document.getElementById('c') as HTMLCanvasElement
 applyCvd(cv)
 const g = cv.getContext('2d', { alpha: false })! // 불투명 캔버스: 합성 비용 감소
+// 글로우 효과를 끄면 모든 번짐(shadowBlur)을 0으로 읽는다: 스킨·노트·이펙트 곳곳에서 쓰는 번짐이 한꺼번에 사라져 느린 PC에서 크게 가벼워진다
+const sbDesc = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'shadowBlur')
+if (sbDesc?.get && sbDesc.set) Object.defineProperty(g, 'shadowBlur', { configurable: true, get() { return sbDesc.get!.call(this) }, set(v: number) { sbDesc.set!.call(this, settings.glowFx ? v : 0) } })
 const sm = new SceneManager()
 sm.add('title', Title(sm))
 sm.add('loading', Loading(sm))
@@ -96,7 +99,7 @@ function fitCanvas() {
   const h = settings.stretch ? Math.max(1, Math.round(cv.clientHeight * devicePixelRatio)) : Math.round(w * 9 / 16) // 늘이기: 창 모양 그대로 그려 화면이 창을 꽉 채운다
   if (cv.height !== h) cv.height = h
   g.setTransform(w / 1280, 0, 0, h / 720, 0, 0)
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high' // 기본값(low)은 큰 커버·배경을 줄여 그릴 때 가장자리가 계단져 보인다. 캔버스 크기를 바꾸면 초기화되므로 매 프레임 지정
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = (['low', 'medium', 'high'] as const)[settings.aa] ?? 'high' // 기본값(low)은 큰 커버·배경을 줄여 그릴 때 가장자리가 계단져 보인다. 캔버스 크기를 바꾸면 초기화되므로 매 프레임 지정
   const now = performance.now(), dt = now - lastT; lastT = now
   if (dt < 100) { frameMs += (dt - frameMs) * 0.05; slow = frameMs > 22 ? slow + 1 : 0; if (slow > 120 && cap > 1920) { cap = cap > 2560 ? 2560 : 1920; slow = 0; frameMs = 16.7; loweredAt = now } }
   if (cap < 3840 && !retried && loweredAt && now - loweredAt > 60000) { cap = cap < 2560 ? 2560 : 3840; retried = true; frameMs = 16.7; slow = 0 } // 창이 가려졌다 돌아온 큰 dt는 느린 탓이 아니므로 제외

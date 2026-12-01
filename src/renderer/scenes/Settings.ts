@@ -35,7 +35,7 @@ const applyScreen = () => window.api?.setScreen?.(settings.screen, settings.winR
 const visibleMs = () => Math.round((590 / (settings.scroll * 100)) * 1000) // 노트가 나타나서 판정선에 닿기까지(ms). Play의 판정선 위치와 같은 590px 기준
 
 // 분류마다 항목을 묶는다 (왼쪽에서 분류, 오른쪽에서 항목). d = 방향키로 바꾼 방향(±1), 키 항목은 Enter로 다시 지정
-interface Item { label: string; off?(): boolean; value(): string; change?(d: number): void; bind?: number; frac?(): number; go?: string; edit?: { get(): string; set(v: string): void } } // frac: 0~1 값이면 값 칸에 막대로 보여 준다 · bind: 키 설정 화면에서 열 키 수
+interface Item { label: string; off?(): boolean; value(): string; change?(d: number): void; bind?: number; frac?(): number; go?: string; opts?: string[]; idx?(): number; pick?(i: number): void; edit?: { get(): string; set(v: string): void } } // frac: 0~1 값이면 값 칸에 막대로 보여 준다 · bind: 키 설정 화면에서 열 키 수
 // 노트 색상은 플레이에서 실제로 쓰이는 스킨이 스틸일 때만 반영된다 (다른 스킨은 스킨 고유 색을 쓴다. 잠긴 스킨은 스틸로 대신 그려진다)
 const steelSkin = () => gearOf(settings.gearSkin, prof.v).id === 'steel'
 // 이펙터(미러·랜덤·페이드·판정 강도): 곡 선택의 이펙터 패널(Space)도 같은 항목을 쓴다
@@ -45,6 +45,21 @@ const OPTION_ITEMS: Item[] = [
   { label: '페이드', value: () => ['꺼짐', 'FADE IN', 'FADE OUT'][settings.fade] ?? '꺼짐', change: d => { settings.fade = clamp(settings.fade + d, 0, 2) } },
   { label: '판정 강도', value: () => ['보통', '하드', '맥스'][settings.judgeMode] ?? '보통', change: d => { settings.judgeMode = clamp(settings.judgeMode + d, 0, 2) } }
 ]
+// 그래픽 프리셋: 느린 PC일수록 아래로. 이 항목들이 모두 일치하면 그 프리셋, 하나라도 다르면 '사용자 설정'
+const PRESETS: Record<string, number>[] = [
+  { aa: 2, bgBlur: 1, glowFx: 1, fx: 2, beam: 2, renderRes: 0 }, // 높음
+  { aa: 1, bgBlur: 1, glowFx: 0, fx: 1, beam: 1, renderRes: 1 }, // 중간
+  { aa: 0, bgBlur: 0, glowFx: 0, fx: 0, beam: 0, renderRes: 2 } // 낮음
+]
+const presetIdx = () => PRESETS.findIndex(p => Object.entries(p).every(([k, v]) => S[k] === v))
+const applyPreset = (i: number) => { Object.assign(settings, PRESETS[i]) }
+// 칸으로 나뉜 항목에서 i번째 칸을 누르면: pick이 있으면 그걸, 없으면 change로 그 칸이 될 때까지 한 칸씩 옮긴다
+const pickOpt = (it: Item, i: number) => {
+  if (it.pick) { it.pick(i); return }
+  if (!it.opts || !it.change) return
+  const cur = () => (it.idx ? it.idx() : it.opts!.indexOf(it.value()))
+  for (let k = 0; k < it.opts.length && cur() !== i; k++) it.change(i > cur() ? 1 : -1)
+}
 const CATS: { name: string; subs: { name: string; pv?: boolean; stats?: boolean; items: Item[] }[] }[] = [ // 큰 분류 → 세부 탭 → 항목. pv: 이 세부 탭에서는 오른쪽에 미리보기를 보여 준다
   { name: '비디오', subs: [
     { name: '일반', items: [
@@ -60,15 +75,22 @@ const CATS: { name: string; subs: { name: string; pv?: boolean; stats?: boolean;
       fpsRow('배터리 사용 시 FPS 제한', 'fpsBatOn', 'fpsBat')
     ] },
     { name: '그래픽 품질', pv: true, items: [
+      { label: '그래픽 프리셋', opts: ['높음', '중간', '낮음'], idx: () => presetIdx(), pick: i => applyPreset(i), value: () => ['높음', '중간', '낮음'][presetIdx()] ?? '사용자 설정' },
+      { label: '수직 동기화', value: () => (settings.vsync ? '켜짐' : '꺼짐'), change: () => { settings.vsync = settings.vsync ? 0 : 1 } },
       { label: '렌더 해상도', value: () => RES_NAMES[settings.renderRes] ?? RES_NAMES[0], change: d => { settings.renderRes = clamp(settings.renderRes + d, 0, 2) } },
-      { label: '색각 보정', value: () => CVD_NAMES[settings.cvd ?? 0], change: d => { settings.cvd = clamp((settings.cvd ?? 0) + d, 0, 3); applyCvd(document.getElementById('c')!) } },
+      { label: '이미지 부드러움', opts: ['높음', '중간', '낮음'], value: () => ['낮음', '중간', '높음'][settings.aa] ?? '높음', change: d => { settings.aa = clamp(settings.aa - d, 0, 2) } },
+      { label: '배경 블러', value: () => (settings.bgBlur ? '켜짐' : '꺼짐'), change: () => { settings.bgBlur = settings.bgBlur ? 0 : 1 } },
+      { label: '글로우 효과', value: () => (settings.glowFx ? '켜짐' : '꺼짐'), change: () => { settings.glowFx = settings.glowFx ? 0 : 1 } },
+      { label: '이펙트', value: () => FX[settings.fx] ?? FX[2], change: d => { settings.fx = clamp(settings.fx + d, 0, 2) } },
+      { label: '키빔 길이', value: () => ['끔', '짧게', '보통', '길게'][settings.beam] ?? '보통', change: d => { settings.beam = clamp(settings.beam + d, 0, 3) } }
+    ] },
+    { name: '화면', pv: true, items: [
       { label: '플레이 배경', value: () => (settings.bg ? '켜짐' : '꺼짐'), change: () => { settings.bg = settings.bg ? 0 : 1 } },
       { label: '배경 밝기', value: () => `${settings.bgBright}%`, frac: () => (settings.bgBright - 30) / 70, change: d => { settings.bgBright = clamp(settings.bgBright + d * 10, 30, 100) } },
-      { label: '레인 불투명도', value: () => `${settings.panelA}%`, frac: () => (settings.panelA - 50) / 45, change: d => { settings.panelA = clamp(settings.panelA + d * 5, 50, 95) } }
+      { label: '레인 불투명도', value: () => `${settings.panelA}%`, frac: () => (settings.panelA - 50) / 45, change: d => { settings.panelA = clamp(settings.panelA + d * 5, 50, 95) } },
+      { label: '색각 보정', value: () => CVD_NAMES[settings.cvd ?? 0], change: d => { settings.cvd = clamp((settings.cvd ?? 0) + d, 0, 3); applyCvd(document.getElementById('c')!) } }
     ] },
     { name: '노트', pv: true, items: [
-      { label: '키빔 길이', value: () => ['끔', '짧게', '보통', '길게'][settings.beam] ?? '보통', change: d => { settings.beam = clamp(settings.beam + d, 0, 3) } },
-      { label: '이펙트', value: () => FX[settings.fx] ?? FX[2], change: d => { settings.fx = clamp(settings.fx + d, 0, 2) } },
       { label: '노트 스킨', value: () => { const s = GEAR_SKINS[settings.gearSkin] ?? GEAR_SKINS[0]; return gearOf(settings.gearSkin, prof.v) === s ? s.name : `${s.name} · 잠김 (${s.need})` }, change: d => { settings.gearSkin = (settings.gearSkin + d + GEAR_SKINS.length) % GEAR_SKINS.length } },
       { label: '노트 색상', off: () => !steelSkin(), value: () => steelSkin() ? NOTE_COLORS[settings.noteColor]?.[0] ?? NOTE_COLORS[0][0] : '스틸 스킨에서만', change: d => { if (!steelSkin()) return; settings.noteColor = (settings.noteColor + d + NOTE_COLORS.length) % NOTE_COLORS.length } }
     ] },
@@ -127,6 +149,18 @@ const CATS: { name: string; subs: { name: string; pv?: boolean; stats?: boolean;
   ] }
 ]
 
+// 칸으로 나눠 보여 줄 항목: 켜짐/꺼짐은 자동, 그 밖의 짧은 선택은 이름 목록을 붙인다 (값 글자가 목록의 이름과 같아야 한다)
+const SEG: Record<string, string[]> = {
+  '화면 모드': SCREENS, '종횡비 설정': ['레터박스', '채우기'], '렌더 해상도': RES_NAMES, '키빔 길이': ['끔', '짧게', '보통', '길게'], '이펙트': FX, '색각 보정': CVD_NAMES,
+  '필드 위치': ALIGNS, '판정 강도': ['보통', '하드', '맥스'], '랜덤': ['꺼짐', 'RANDOM', 'HALF RANDOM', 'MAX RANDOM'], '페이드': ['꺼짐', 'FADE IN', 'FADE OUT'], '타격음': HITS,
+  '콤보 표시': HUD_MODES, '판정 글자': HUD_MODES, '정확도 표시': HUD_MODES, '재개 카운트다운': ['바로 재개', '1초', '3초', '5초']
+}
+for (const c of CATS) for (const sb of c.subs) for (const it of sb.items) {
+  if (it.opts) continue
+  if (SEG[it.label]) it.opts = SEG[it.label]
+  else if (!it.go && !it.frac && !it.edit && it.bind === undefined) { try { const v = it.value(); if (v === '켜짐' || v === '꺼짐') it.opts = ['켜짐', '꺼짐'] } catch { /* 값을 못 읽으면 화살표 방식 그대로 */ } }
+}
+
 // 항목 설명 (고른 항목의 설명이 아래 INFO 카드에 나온다)
 const DESC: Record<string, string> = {
   '4키 배치': '4키 모드에서 쓰는 키입니다. Enter를 누르면 키 설정 화면이 열려 레인마다 키를 따로 바꿀 수 있습니다.',
@@ -153,10 +187,15 @@ const DESC: Record<string, string> = {
   '모니터': '게임 창이 뜰 모니터입니다. 기본은 창이 지금 있는 모니터이고, 고르면 창이 그 모니터로 옮겨 가 지금의 화면 모드대로 열립니다. 모니터를 뽑아 목록에 없으면 기본으로 돌아갑니다.',
   '해상도': '창 모드일 때 게임 창의 크기입니다. 16:9, 16:10, 4:3, 21:9 비율의 크기 중에서 고르며, 모니터보다 크면 모니터 크기로 줄어듭니다. 전체화면과 전체화면 창모드는 모니터 해상도를 씁니다. 창을 직접 끌어 키워도 됩니다.',
   '종횡비 설정': '레터박스는 게임 화면을 항상 16:9 원본 비율로 그리고 남는 곳을 검은 띠로 둡니다. 채우기는 창(또는 전체화면)을 꽉 채우도록 늘려 그리며, 창이 16:9가 아니면 화면이 늘어나 보입니다.',
+  '그래픽 프리셋': '그래픽 설정을 한 번에 바꿉니다. 낮음은 이미지 부드러움·배경 블러·글로우·이펙트·키빔을 줄이고 렌더 해상도를 720p로 낮춰 느린 PC에서 가장 가볍습니다. 아래 항목을 하나라도 직접 바꾸면 사용자 설정이 됩니다.',
+  '수직 동기화': '화면이 모니터 주사율에 맞춰 갱신됩니다. 켜면 화면이 찢어지지 않지만 FPS가 주사율(60Hz면 60)을 넘지 못합니다. 끄면 주사율보다 높게 그릴 수 있지만 화면이 찢어져 보일 수 있습니다. 게임을 다시 켠 뒤 적용됩니다.',
+  '이미지 부드러움': '큰 그림(배경·표지)을 줄여 그릴 때 가장자리를 얼마나 매끄럽게 다듬을지입니다. 높음이 가장 선명하고, 낮음이 가장 가볍습니다.',
+  '배경 블러': '플레이 배경 영상·그림을 흐리게 처리합니다. 끄면 배경이 선명해지고 계산이 크게 줄어 느린 PC에서 도움이 됩니다.',
+  '글로우 효과': '노트·스킨·이펙트 둘레의 은은한 번짐 효과입니다. 끄면 화면이 조금 단조로워지는 대신 가장 큰 부담이 사라집니다.',
   'FPS 표시': '화면 오른쪽 위에 지금 초당 프레임 수를 겹쳐 보여 줍니다. 플레이 중에도 보입니다.',
   '프레임 시간 표시': '프레임 하나를 그리는 데 걸린 평균 시간(ms)과 최근 가장 길었던 시간을 화면에 겹쳐 보여 줍니다. 이 값이 들쭉날쭉하면 화면이 끊겨 보입니다.',
   '프레임 그래프 표시': '최근 프레임 간격을 막대로 화면에 겹쳐 그립니다. 초록은 60fps 안팎, 노랑은 느림, 빨강은 끊김입니다.',
-  '모든 상황에서의 FPS 제한': '언제나 이 값을 넘지 않게 그립니다. ←→로 30·60·90·120·144·165·240 중에서 고르거나, Enter를 눌러 10~360 사이 숫자를 직접 쓰세요. 비우면 꺼짐(제한 없음)입니다. 값을 정하면 수직동기가 꺼져 주사율보다 높게도 그리지만 화면이 찢어져 보일 수 있고, 게임을 다시 켠 뒤 적용됩니다. 수직동기가 꺼진 채 제한이 없으면 프레임이 수백~1000까지 치솟아 렉이 생기므로, 그럴 땐 240으로 자동으로 묶습니다.',
+  '모든 상황에서의 FPS 제한': '언제나 이 값을 넘지 않게 그립니다. ←→로 30·60·90·120·144·165·240 중에서 고르거나, Enter를 눌러 10~360 사이 숫자를 직접 쓰세요. 비우면 꺼짐(제한 없음)입니다. 모니터 주사율보다 높게 그리려면 그래픽 품질에서 수직 동기화를 끄세요. 수직동기가 꺼진 채 제한이 없으면 프레임이 수백~1000까지 치솟아 렉이 생기므로, 그럴 땐 240으로 자동으로 묶습니다.',
   '메뉴에서의 FPS 제한': '곡 선택·설정 같은 메뉴 화면에서만 적용됩니다. 플레이 중에는 적용되지 않습니다. 값 고르는 방법은 위 항목과 같습니다.',
   '백그라운드에서의 FPS 제한': '게임 창이 다른 창 뒤에 있거나 선택되지 않았을 때만 적용됩니다. 다른 일을 하는 동안 PC 부담을 줄입니다. 값 고르는 방법은 위 항목과 같습니다.',
   '배터리 사용 시 FPS 제한': '노트북이 전원 없이 배터리로 돌아갈 때만 적용됩니다. 전원을 연결하면 풀립니다. 값 고르는 방법은 위 항목과 같습니다.',
@@ -275,6 +314,17 @@ export const Settings = (sm: SceneManager): Scene => {
           g.font = `800 16px ${FONT}`; const tw = Math.max(g.measureText(it.value()).width, 44) // 값 글자 폭에 맞춰 막대를 줄인다 ("7.5 · 787ms"처럼 긴 값이 막대를 덮지 않게)
           segBar(g, vx + 14, y + RH / 2 - 7, vw - tw - 62, 14, clamp(it.frac(), 0, 1), on)
           g.textAlign = 'right'; g.fillStyle = hot; g.fillText(it.value(), vx + vw - 18, y + RH / 2 + 6); g.textAlign = 'left'
+        } else if (it.opts) { // 칸으로 나뉜 선택: 고른 칸이 밝게 (켜짐|꺼짐, 높음|중간|낮음)
+          const n = it.opts.length, cur = it.idx ? it.idx() : it.opts.indexOf(it.value()), cw = (vw - 8) / n
+          g.font = `${on ? 800 : 700} 15px ${FONT}`; g.textAlign = 'center'
+          it.opts.forEach((nm, i) => {
+            const cx = vx + 4 + i * cw, hv = ease(`seg${fi}_${i}`, overRect(cx, y, cw, RH))
+            hit(cx, y, cw, RH, () => { editing = false; sel = fi; pickOpt(it, i); saveSettings() })
+            if (i === cur) { g.fillStyle = on ? 'rgba(255,255,255,.36)' : 'rgba(255,255,255,.22)'; g.fillRect(cx + 1, y + 4, cw - 2, RH - 8) }
+            else if (hv > 0.01) { g.fillStyle = `rgba(255,255,255,${0.1 * hv})`; g.fillRect(cx + 1, y + 4, cw - 2, RH - 8) }
+            g.fillStyle = i === cur ? '#fff' : on ? 'rgba(255,255,255,.78)' : ICE; g.fillText(fit(g, nm, cw - 10), cx + cw / 2, y + RH / 2 + 6)
+          })
+          g.textAlign = 'left'
         } else if (it.bind !== undefined) { // 키 배치: 키캡 알약
           const keys = it.bind === 6 ? settings.keys6 : settings.keys
           g.font = `800 14px ${FONT}`
@@ -288,7 +338,7 @@ export const Settings = (sm: SceneManager): Scene => {
           if (it.change && !it.off?.()) { g.globalAlpha = on ? 1 : 0.35; chevron(g, vx + 28, y + RH / 2, -1, hot); chevron(g, vx + vw - 28, y + RH / 2, 1, hot); g.globalAlpha = 1 }
           g.textAlign = 'left'
         }
-        if (it.change) {
+        if (it.change && !it.opts) {
           hit(vx, y, 60, RH, () => { sel = fi; it.change!(-1); saveSettings() })
           hit(vx + vw - 60, y, 60, RH, () => { sel = fi; it.change!(1); saveSettings() })
           if (!it.frac) hit(vx + 60, y, vw - 120, RH, () => { sel = fi; if (it.edit) { if (!editing) startEdit() } else { it.change!(1); saveSettings() } }) // 켜짐/꺼짐처럼 단순한 값은 값을 눌러도 바뀐다

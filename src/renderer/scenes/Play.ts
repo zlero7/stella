@@ -44,7 +44,7 @@ let laneGlow: Record<'o' | 'i', CanvasGradient> | undefined, fieldGr: CanvasGrad
 // 배경을 은은하게 흐리게: 원본 해상도 그대로 그리면서 블러 필터를 약하게 건다 (줄였다 늘리면 네모 도트가 보인다). 가장자리가 투명해지지 않게 3% 크게 그린다
 function blurred(g: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, blur = true) {
   const k = Math.max(1280 / sw, 720 / sh) * 1.03
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = (['low', 'medium', 'high'] as const)[settings.aa] ?? 'high'
   if (blur) g.filter = 'blur(3px)'
   g.drawImage(src, (1280 - sw * k) / 2, (720 - sh * k) / 2, sw * k, sh * k)
   g.filter = 'none'
@@ -266,8 +266,8 @@ export const Play = (sm: SceneManager): Scene => {
       const t = dying ? dieTime(performance.now()) : clock.songTime, speed = settings.scroll * BASE_PX
       g.fillStyle = '#02050d'; g.fillRect(0, 0, 1280, 720) // 바닥을 먼저 칠한다: 배경 영상이 아직 첫 장면을 못 그렸을 때 앞 화면(로딩)이 비쳐 보이지 않게
       if (!settings.bg) drawBg(g) // 배경 끄기: 곡 영상·표지 없이 하늘 배경만
-      else if (video && video.readyState >= 2 && video.videoWidth) blurred(g, video, video.videoWidth, video.videoHeight, !lowQ)
-      else { const a = artOf(song); if (a) blurred(g, a.bg, 1280, 720, !lowQ); else drawBg(g) }
+      else if (video && video.readyState >= 2 && video.videoWidth) blurred(g, video, video.videoWidth, video.videoHeight, !lowQ && !!settings.bgBlur)
+      else { const a = artOf(song); if (a) blurred(g, a.bg, 1280, 720, !lowQ && !!settings.bgBlur); else drawBg(g) }
       // 레인: 위는 투명하게 밝아지고 아래로 짙어지는 유리 띠 + 시안→보라 경계선. 그라데이션은 처음에 한 번만 만든다
       const fw = LANES * LANE_W
       if (!laneGlow) {
