@@ -33,9 +33,7 @@ const applyScreen = () => window.api?.setScreen?.(settings.screen, settings.winR
 const visibleMs = () => Math.round((590 / (settings.scroll * 100)) * 1000) // 노트가 나타나서 판정선에 닿기까지(ms). Play의 판정선 위치와 같은 590px 기준
 
 // 분류마다 항목을 묶는다 (왼쪽에서 분류, 오른쪽에서 항목). d = 방향키로 바꾼 방향(±1), 키 항목은 Enter로 다시 지정
-interface Item { label: string; off?(): boolean; value(): string; change?(d: number): void; bind?: number; frac?(): number; go?: string; sec?: string; edit?: { get(): string; set(v: string): void } } // frac: 0~1 값이면 값 칸에 막대로 보여 준다 · bind: 키 설정 화면에서 열 키 수
-// 소제목: 묶음의 첫 항목에 소제목을 붙인다 (화면에서는 그 항목 위에 소제목 줄이 그려진다)
-const sec = (name: string, ...items: Item[]): Item[] => items.map((it, i) => (i ? it : { ...it, sec: name }))
+interface Item { label: string; off?(): boolean; value(): string; change?(d: number): void; bind?: number; frac?(): number; go?: string; edit?: { get(): string; set(v: string): void } } // frac: 0~1 값이면 값 칸에 막대로 보여 준다 · bind: 키 설정 화면에서 열 키 수
 // 노트 색상은 플레이에서 실제로 쓰이는 스킨이 스틸일 때만 반영된다 (다른 스킨은 스킨 고유 색을 쓴다. 잠긴 스킨은 스틸로 대신 그려진다)
 const steelSkin = () => gearOf(settings.gearSkin, prof.v).id === 'steel'
 // 이펙터(미러·랜덤·페이드·판정 강도): 곡 선택의 이펙터 패널(Space)도 같은 항목을 쓴다
@@ -45,37 +43,81 @@ const OPTION_ITEMS: Item[] = [
   { label: '페이드', value: () => ['꺼짐', 'FADE IN', 'FADE OUT'][settings.fade] ?? '꺼짐', change: d => { settings.fade = clamp(settings.fade + d, 0, 2) } },
   { label: '판정 강도', value: () => ['보통', '하드', '맥스'][settings.judgeMode] ?? '보통', change: d => { settings.judgeMode = clamp(settings.judgeMode + d, 0, 2) } }
 ]
-const CATS: { name: string; items: Item[] }[] = [
-  { name: '일반', items: [
-    ...sec('화면', { label: '화면 모드', value: () => SCREENS[settings.screen] ?? SCREENS[2], change: d => { settings.screen = (settings.screen + d + 3) % 3; applyScreen() } }, { label: '모니터', value: () => (!window.api ? '기본 (앱에서만 고를 수 있음)' : settings.monitor === 0 ? '기본 (창이 있는 모니터)' : MONS[settings.monitor - 1] ?? `${settings.monitor}번 (연결 안 됨)`), change: d => { if (!MONS.length) return; settings.monitor = clamp(settings.monitor + d, 0, MONS.length); applyScreen() } }, { label: '해상도', value: () => { const r = RES_LIST[settings.winRes] ?? RES_LIST[0]; return `${r[0]} × ${r[1]} (${r[2]})${settings.screen === 0 ? '' : ' · 창 모드에서 적용'}` }, change: d => { settings.winRes = clamp(settings.winRes + d, 0, RES_LIST.length - 1); applyScreen() } }, { label: '종횡비 설정', value: () => (settings.stretch ? '채우기' : '레터박스'), change: () => { settings.stretch = settings.stretch ? 0 : 1 } }),
-    ...sec('창', { label: '창 벗어나면 일시정지', value: () => (settings.autoPause ? '켜짐' : '꺼짐'), change: () => { settings.autoPause = settings.autoPause ? 0 : 1 } }, { label: '재개 카운트다운', value: () => settings.resumeSec ? `${settings.resumeSec}초` : '바로 재개', change: d => { settings.resumeSec = RESUME[clamp(RESUME.indexOf(settings.resumeSec) + d, 0, RESUME.length - 1)] } }),
-    ...sec('도움말', { label: '싱크 보정', go: 'calib', value: () => '처음이라면 여기부터 · 메트로놈으로 측정' }, { label: '튜토리얼', go: 'tutorial', value: () => '단노트 · 롱노트 · 동타 연습 (기록 안 됨)' })
+const CATS: { name: string; subs: { name: string; pv?: boolean; items: Item[] }[] }[] = [ // 큰 분류 → 세부 탭 → 항목. pv: 이 세부 탭에서는 오른쪽에 미리보기를 보여 준다
+  { name: '비디오', subs: [
+    { name: '일반', items: [
+      { label: '화면 모드', value: () => SCREENS[settings.screen] ?? SCREENS[2], change: d => { settings.screen = (settings.screen + d + 3) % 3; applyScreen() } },
+      { label: '모니터', value: () => (!window.api ? '기본 (앱에서만 고를 수 있음)' : settings.monitor === 0 ? '기본 (창이 있는 모니터)' : MONS[settings.monitor - 1] ?? `${settings.monitor}번 (연결 안 됨)`), change: d => { if (!MONS.length) return; settings.monitor = clamp(settings.monitor + d, 0, MONS.length); applyScreen() } },
+      { label: '해상도', value: () => { const r = RES_LIST[settings.winRes] ?? RES_LIST[0]; return `${r[0]} × ${r[1]} (${r[2]})${settings.screen === 0 ? '' : ' · 창 모드에서 적용'}` }, change: d => { settings.winRes = clamp(settings.winRes + d, 0, RES_LIST.length - 1); applyScreen() } },
+      { label: '종횡비 설정', value: () => (settings.stretch ? '채우기' : '레터박스'), change: () => { settings.stretch = settings.stretch ? 0 : 1 } }
+    ] },
+    { name: 'FPS 제한', items: [
+      fpsRow('모든 상황에서의 FPS 제한', 'fpsAllOn', 'fpsAll'),
+      fpsRow('메뉴에서의 FPS 제한', 'fpsMenuOn', 'fpsMenu'),
+      fpsRow('백그라운드에서의 FPS 제한', 'fpsBgOn', 'fpsBg'),
+      fpsRow('배터리 사용 시 FPS 제한', 'fpsBatOn', 'fpsBat'),
+      { label: 'FPS 표시', value: () => (settings.fpsShow ? '켜짐' : '꺼짐'), change: () => { settings.fpsShow = settings.fpsShow ? 0 : 1 } }
+    ] },
+    { name: '그래픽 품질', pv: true, items: [
+      { label: '렌더 해상도', value: () => RES_NAMES[settings.renderRes] ?? RES_NAMES[0], change: d => { settings.renderRes = clamp(settings.renderRes + d, 0, 2) } },
+      { label: '색각 보정', value: () => CVD_NAMES[settings.cvd ?? 0], change: d => { settings.cvd = clamp((settings.cvd ?? 0) + d, 0, 3); applyCvd(document.getElementById('c')!) } },
+      { label: '플레이 배경', value: () => (settings.bg ? '켜짐' : '꺼짐'), change: () => { settings.bg = settings.bg ? 0 : 1 } },
+      { label: '배경 밝기', value: () => `${settings.bgBright}%`, frac: () => (settings.bgBright - 30) / 70, change: d => { settings.bgBright = clamp(settings.bgBright + d * 10, 30, 100) } },
+      { label: '레인 불투명도', value: () => `${settings.panelA}%`, frac: () => (settings.panelA - 50) / 45, change: d => { settings.panelA = clamp(settings.panelA + d * 5, 50, 95) } }
+    ] },
+    { name: '노트', pv: true, items: [
+      { label: '키빔 길이', value: () => ['끔', '짧게', '보통', '길게'][settings.beam] ?? '보통', change: d => { settings.beam = clamp(settings.beam + d, 0, 3) } },
+      { label: '이펙트', value: () => FX[settings.fx] ?? FX[2], change: d => { settings.fx = clamp(settings.fx + d, 0, 2) } },
+      { label: '노트 스킨', value: () => { const s = GEAR_SKINS[settings.gearSkin] ?? GEAR_SKINS[0]; return gearOf(settings.gearSkin, prof.v) === s ? s.name : `${s.name} · 잠김 (${s.need})` }, change: d => { settings.gearSkin = (settings.gearSkin + d + GEAR_SKINS.length) % GEAR_SKINS.length } },
+      { label: '노트 색상', off: () => !steelSkin(), value: () => steelSkin() ? NOTE_COLORS[settings.noteColor]?.[0] ?? NOTE_COLORS[0][0] : '스틸 스킨에서만', change: d => { if (!steelSkin()) return; settings.noteColor = (settings.noteColor + d + NOTE_COLORS.length) % NOTE_COLORS.length } }
+    ] }
   ] },
-  { name: '그래픽', items: [
-    ...sec('렌더링', { label: '렌더 해상도', value: () => RES_NAMES[settings.renderRes] ?? RES_NAMES[0], change: d => { settings.renderRes = clamp(settings.renderRes + d, 0, 2) } }, { label: 'FPS 표시', value: () => (settings.fpsShow ? '켜짐' : '꺼짐'), change: () => { settings.fpsShow = settings.fpsShow ? 0 : 1 } }, { label: '색각 보정', value: () => CVD_NAMES[settings.cvd ?? 0], change: d => { settings.cvd = clamp((settings.cvd ?? 0) + d, 0, 3); applyCvd(document.getElementById('c')!) } }),
-    ...sec('FPS 제한', fpsRow('모든 상황에서의 FPS 제한', 'fpsAllOn', 'fpsAll'), fpsRow('메뉴에서의 FPS 제한', 'fpsMenuOn', 'fpsMenu'), fpsRow('백그라운드에서의 FPS 제한', 'fpsBgOn', 'fpsBg'), fpsRow('배터리 사용 시 FPS 제한', 'fpsBatOn', 'fpsBat'))
+  { name: '플레이', subs: [
+    { name: '일반', pv: true, items: [
+      { label: '스크롤 속도', value: () => `${settings.scroll.toFixed(1)}  ·  ${visibleMs()}ms`, frac: () => (settings.scroll - 1) / 19, change: d => { settings.scroll = clamp(Math.round((settings.scroll + d * 0.1) * 10) / 10, 1, 20) } },
+      { label: '필드 위치', value: () => ALIGNS[settings.align], change: d => { settings.align = clamp(settings.align + d, 0, 2) } },
+      { label: '창 벗어나면 일시정지', value: () => (settings.autoPause ? '켜짐' : '꺼짐'), change: () => { settings.autoPause = settings.autoPause ? 0 : 1 } },
+      { label: '재개 카운트다운', value: () => settings.resumeSec ? `${settings.resumeSec}초` : '바로 재개', change: d => { settings.resumeSec = RESUME[clamp(RESUME.indexOf(settings.resumeSec) + d, 0, RESUME.length - 1)] } },
+      { label: '튜토리얼', go: 'tutorial', value: () => '단노트 · 롱노트 · 동타 연습 (기록 안 됨)' }
+    ] },
+    { name: '판정 · 싱크', items: [
+      { label: '싱크 보정', go: 'calib', value: () => '처음이라면 여기부터 · 메트로놈으로 측정' },
+      { label: '싱크 오프셋', value: () => `${settings.offset > 0 ? '+' : ''}${settings.offset} ms`, change: d => { settings.offset = clamp(settings.offset + d * 5, -300, 300) } },
+      { label: '판정 오프셋', value: () => `${settings.judgeOffset > 0 ? '+' : ''}${settings.judgeOffset} ms`, change: d => { settings.judgeOffset = clamp(settings.judgeOffset + d * 5, -100, 100) } },
+      { label: 'FAST/SLOW 표시', value: () => (settings.fastSlow ? '켜짐' : '꺼짐'), change: () => { settings.fastSlow = settings.fastSlow ? 0 : 1 } }
+    ] },
+    { name: '이펙터', items: [
+      ...OPTION_ITEMS
+    ] }
   ] },
-  { name: '연출', items: [
-    ...sec('배경', { label: '플레이 배경', value: () => (settings.bg ? '켜짐' : '꺼짐'), change: () => { settings.bg = settings.bg ? 0 : 1 } }, { label: '배경 밝기', value: () => `${settings.bgBright}%`, frac: () => (settings.bgBright - 30) / 70, change: d => { settings.bgBright = clamp(settings.bgBright + d * 10, 30, 100) } }, { label: '레인 불투명도', value: () => `${settings.panelA}%`, frac: () => (settings.panelA - 50) / 45, change: d => { settings.panelA = clamp(settings.panelA + d * 5, 50, 95) } }),
-    ...sec('노트', { label: '키빔 길이', value: () => ['끔', '짧게', '보통', '길게'][settings.beam] ?? '보통', change: d => { settings.beam = clamp(settings.beam + d, 0, 3) } }, { label: '이펙트', value: () => FX[settings.fx] ?? FX[2], change: d => { settings.fx = clamp(settings.fx + d, 0, 2) } }, { label: '노트 스킨', value: () => { const s = GEAR_SKINS[settings.gearSkin] ?? GEAR_SKINS[0]; return gearOf(settings.gearSkin, prof.v) === s ? s.name : `${s.name} · 잠김 (${s.need})` }, change: d => { settings.gearSkin = (settings.gearSkin + d + GEAR_SKINS.length) % GEAR_SKINS.length } }, { label: '노트 색상', off: () => !steelSkin(), value: () => steelSkin() ? NOTE_COLORS[settings.noteColor]?.[0] ?? NOTE_COLORS[0][0] : '스틸 스킨에서만', change: d => { if (!steelSkin()) return; settings.noteColor = (settings.noteColor + d + NOTE_COLORS.length) % NOTE_COLORS.length } })
+  { name: 'HUD', subs: [
+    { name: '표시', items: [
+      { label: '콤보 표시', value: () => HUD_MODES[settings.hudCombo] ?? '꺼짐', change: d => { settings.hudCombo = clamp(settings.hudCombo + d, 0, 2) } },
+      { label: '콤보 높이', value: () => off(settings.comboY), frac: () => ((settings.comboY ?? 0) + 100) / 200, change: d => { settings.comboY = clamp((settings.comboY ?? 0) + d * 10, -100, 100) } },
+      { label: '판정 글자', value: () => HUD_MODES[settings.hudJudge] ?? '꺼짐', change: d => { settings.hudJudge = clamp(settings.hudJudge + d, 0, 2) } },
+      { label: '판정 높이', value: () => off(settings.judgeY), frac: () => ((settings.judgeY ?? 0) + 100) / 200, change: d => { settings.judgeY = clamp((settings.judgeY ?? 0) + d * 10, -100, 100) } },
+      { label: '정확도 표시', value: () => HUD_MODES[settings.hudRate] ?? '꺼짐', change: d => { settings.hudRate = clamp(settings.hudRate + d, 0, 2) } },
+      { label: '점수 차이 표시', value: () => (settings.hudGap ? '켜짐' : '꺼짐'), change: () => { settings.hudGap = settings.hudGap ? 0 : 1 } },
+      { label: 'HUD 높이', value: () => `${settings.hudY > 0 ? '+' : ''}${settings.hudY}`, frac: () => (settings.hudY + 100) / 200, change: d => { settings.hudY = clamp(settings.hudY + d * 10, -100, 100) } }
+    ] }
   ] },
-  { name: '플레이', items: [
-    ...sec('속도 · 위치', { label: '스크롤 속도', value: () => `${settings.scroll.toFixed(1)}  ·  ${visibleMs()}ms`, frac: () => (settings.scroll - 1) / 19, change: d => { settings.scroll = clamp(Math.round((settings.scroll + d * 0.1) * 10) / 10, 1, 20) } }, { label: '필드 위치', value: () => ALIGNS[settings.align], change: d => { settings.align = clamp(settings.align + d, 0, 2) } }),
-    ...sec('판정 · 싱크', { label: 'FAST/SLOW 표시', value: () => (settings.fastSlow ? '켜짐' : '꺼짐'), change: () => { settings.fastSlow = settings.fastSlow ? 0 : 1 } }, { label: '싱크 오프셋', value: () => `${settings.offset > 0 ? '+' : ''}${settings.offset} ms`, change: d => { settings.offset = clamp(settings.offset + d * 5, -300, 300) } }, { label: '판정 오프셋', value: () => `${settings.judgeOffset > 0 ? '+' : ''}${settings.judgeOffset} ms`, change: d => { settings.judgeOffset = clamp(settings.judgeOffset + d * 5, -100, 100) } }),
-    ...sec('이펙터', ...OPTION_ITEMS)
+  { name: '소리', subs: [
+    { name: '음량', items: [
+      { label: '전체 음량', value: () => `${Math.round(settings.volume * 100)}%`, frac: () => settings.volume, change: d => { settings.volume = clamp(Math.round((settings.volume + d * 0.1) * 10) / 10, 0, 1) } },
+      { label: '곡 음량', value: () => `${Math.round(settings.musicVol * 100)}%`, frac: () => settings.musicVol, change: d => { settings.musicVol = clamp(Math.round((settings.musicVol + d * 0.1) * 10) / 10, 0, 1) } },
+      { label: '효과음 음량', value: () => `${Math.round(settings.uiVol * 100)}%`, frac: () => settings.uiVol, change: d => { settings.uiVol = clamp(Math.round((settings.uiVol + d * 0.1) * 10) / 10, 0, 1) } }
+    ] },
+    { name: '효과', items: [
+      { label: '타격음', value: () => HITS[settings.hit] ?? HITS[1], change: d => { settings.hit = clamp(settings.hit + d, 0, 2) } },
+      { label: '효과음', value: () => (settings.sfx ? '켜짐' : '꺼짐'), change: () => { settings.sfx = settings.sfx ? 0 : 1 } },
+      { label: '곡 미리듣기', value: () => (settings.preview ? '켜짐' : '꺼짐'), change: () => { settings.preview = settings.preview ? 0 : 1 } }
+    ] }
   ] },
-  { name: 'HUD', items: [
-    ...sec('콤보', { label: '콤보 표시', value: () => HUD_MODES[settings.hudCombo] ?? '꺼짐', change: d => { settings.hudCombo = clamp(settings.hudCombo + d, 0, 2) } }, { label: '콤보 높이', value: () => off(settings.comboY), frac: () => ((settings.comboY ?? 0) + 100) / 200, change: d => { settings.comboY = clamp((settings.comboY ?? 0) + d * 10, -100, 100) } }),
-    ...sec('판정 글자', { label: '판정 글자', value: () => HUD_MODES[settings.hudJudge] ?? '꺼짐', change: d => { settings.hudJudge = clamp(settings.hudJudge + d, 0, 2) } }, { label: '판정 높이', value: () => off(settings.judgeY), frac: () => ((settings.judgeY ?? 0) + 100) / 200, change: d => { settings.judgeY = clamp((settings.judgeY ?? 0) + d * 10, -100, 100) } }),
-    ...sec('그 밖에', { label: '정확도 표시', value: () => HUD_MODES[settings.hudRate] ?? '꺼짐', change: d => { settings.hudRate = clamp(settings.hudRate + d, 0, 2) } }, { label: '점수 차이 표시', value: () => (settings.hudGap ? '켜짐' : '꺼짐'), change: () => { settings.hudGap = settings.hudGap ? 0 : 1 } }, { label: 'HUD 높이', value: () => `${settings.hudY > 0 ? '+' : ''}${settings.hudY}`, frac: () => (settings.hudY + 100) / 200, change: d => { settings.hudY = clamp(settings.hudY + d * 10, -100, 100) } })
-  ] },
-  { name: '소리', items: [
-    ...sec('음량', { label: '전체 음량', value: () => `${Math.round(settings.volume * 100)}%`, frac: () => settings.volume, change: d => { settings.volume = clamp(Math.round((settings.volume + d * 0.1) * 10) / 10, 0, 1) } }, { label: '곡 음량', value: () => `${Math.round(settings.musicVol * 100)}%`, frac: () => settings.musicVol, change: d => { settings.musicVol = clamp(Math.round((settings.musicVol + d * 0.1) * 10) / 10, 0, 1) } }, { label: '효과음 음량', value: () => `${Math.round(settings.uiVol * 100)}%`, frac: () => settings.uiVol, change: d => { settings.uiVol = clamp(Math.round((settings.uiVol + d * 0.1) * 10) / 10, 0, 1) } }),
-    ...sec('효과', { label: '타격음', value: () => HITS[settings.hit] ?? HITS[1], change: d => { settings.hit = clamp(settings.hit + d, 0, 2) } }, { label: '효과음', value: () => (settings.sfx ? '켜짐' : '꺼짐'), change: () => { settings.sfx = settings.sfx ? 0 : 1 } }),
-    ...sec('곡 선택', { label: '곡 미리듣기', value: () => (settings.preview ? '켜짐' : '꺼짐'), change: () => { settings.preview = settings.preview ? 0 : 1 } })
-  ] },
-  { name: '조작', items: [
-    ...sec('키 배치', { label: '4키 배치', go: 'keys', bind: 4, value: () => settings.keys.map(keyLabel).join('  ') }, { label: '6키 배치', go: 'keys', bind: 6, value: () => settings.keys6.map(keyLabel).join('  ') })
+  { name: '조작', subs: [
+    { name: '키 배치', items: [
+      { label: '4키 배치', go: 'keys', bind: 4, value: () => settings.keys.map(keyLabel).join('  ') },
+      { label: '6키 배치', go: 'keys', bind: 6, value: () => settings.keys6.map(keyLabel).join('  ') }
+    ] }
   ] }
 ]
 
@@ -161,27 +203,26 @@ function drawPreview(g: CanvasRenderingContext2D) {
 }
 
 // 디맥의 옵션 화면처럼: 위쪽 머리띠에 분류 탭, 항목은 비스듬한 띠 한 줄씩 (고른 줄은 주황), 값은 ◀ ▶ 사이나 칸이 나뉜 막대
-const FLAT = CATS.flatMap((c, ci) => c.items.map(item => ({ ci, item })))
-const firstOf = (ci: number) => FLAT.findIndex(f => f.ci === ci)
-const CAT_SUB = ['화면 · 창 · 도움말', '렌더링 · FPS 제한', '배경 · 노트', '속도 · 판정 · 싱크 · 이펙터', '콤보 · 판정 · 그 밖에', '음량 · 효과 · 곡 선택', '키 배치']
-const ICONS = ['display', 'display', 'display', 'game', 'display', 'sound', 'control'] as const
+const FLAT = CATS.flatMap((c, ci) => c.subs.flatMap((sb, si) => sb.items.map(item => ({ ci, si, item }))))
+const firstOf = (ci: number, si = 0) => FLAT.findIndex(f => f.ci === ci && f.si === si)
+const ICONS = ['display', 'game', 'display', 'sound', 'control'] as const
 
 // 곡 선택의 이펙터 패널(Space)이 같은 항목을 쓴다: 미러·랜덤·페이드·판정 강도
 export const optionItems = () => OPTION_ITEMS
 
 export const Settings = (sm: SceneManager): Scene => {
-  let top = 0, lastCi = -1 // top: 스크롤로 맨 위에 보이는 항목 번호
   let sel = 0, back = 'title', backData: unknown, since = 0, editing = false, buf = '' // editing: 숫자를 직접 쓰는 중 (프레임 제한)
   const startEdit = () => { editing = true; buf = FLAT[sel].item.edit!.get() }
   const endEdit = (ok: boolean) => { if (ok) { FLAT[sel].item.edit!.set(buf); saveSettings() } editing = false }
   const open = (item: Item) => sm.go(item.go!, { back, backData, keys: item.bind })
-  const jump = (d: number) => { sel = firstOf((FLAT[sel].ci + d + CATS.length) % CATS.length); since = performance.now() }
+  const jump = (d: number) => { sel = firstOf((FLAT[sel].ci + d + CATS.length) % CATS.length); since = performance.now() } // 큰 분류
+  const jumpSub = (d: number) => { const { ci, si } = FLAT[sel], n = CATS[ci].subs.length; sel = firstOf(ci, (si + d + n) % n); since = performance.now() } // 같은 큰 분류 안의 세부 탭
 
   return {
     enter(d) { refreshMons(); const o = d as { back?: string; backData?: unknown; at?: string } | undefined; back = o?.back ?? 'title'; backData = o?.backData; sel = Math.max(FLAT.findIndex(f => f.item.label === o?.at), 0); since = performance.now() },
     render(g) {
       drawBg(g, undefined, 5)
-      const ci = FLAT[sel].ci, mine = FLAT.map((f, i) => (f.ci === ci ? i : -1)).filter(i => i >= 0)
+      const ci = FLAT[sel].ci, si = FLAT[sel].si, mine = FLAT.map((f, i) => (f.ci === ci && f.si === si ? i : -1)).filter(i => i >= 0)
       const X = 48, W = 800, LW = 290
       header(g, 'SETTINGS', '환경 설정')
 
@@ -198,33 +239,24 @@ export const Settings = (sm: SceneManager): Scene => {
         tx += w + 4
       })
 
-      // 분류 이름 (탭을 바꾸면 위에서 내려온다)
-      const e = Math.min(1, (performance.now() - since) / 220)
-      g.save(); g.globalAlpha = e; g.textAlign = 'left'
-      g.font = `300 38px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(CATS[ci].name, X, 114 - 8 * (1 - e))
-      const nw = g.measureText(CATS[ci].name).width
-      g.font = `600 14px ${FONT}`; g.fillStyle = ICE; g.fillText(CAT_SUB[ci], X + nw + 16, 110 - 8 * (1 - e)); g.restore()
-
-      // 항목: 비스듬한 띠. 소제목이 붙은 항목 앞에는 소제목 줄이 들어간다. 고른 띠는 주황, 값은 ◀ ▶ 사이 또는 칸이 나뉜 막대
-      const RH = 44, GAP = 4, HEAD = 28, BOTTOM = 656
-      const place = (from: number) => { // from번째 항목부터 화면 아래(BOTTOM)까지 들어가는 만큼 놓는다
-        const out: { fi: number; y: number; head?: string }[] = []; let y = 134
-        for (let k = from; k < mine.length; k++) { const it = FLAT[mine[k]].item; if (y + (it.sec ? HEAD : 0) + RH > BOTTOM) break; if (it.sec) y += HEAD; out.push({ fi: mine[k], y, head: it.sec }); y += RH + GAP }
-        return out
+      // 세부 탭 줄: 큰 분류 안의 탭. 한 번에 한 탭의 항목만 보이고, 탭이 하나뿐이면 줄을 감춘다
+      const subs = CATS[ci].subs
+      if (subs.length > 1) {
+        g.textAlign = 'left'; let sx = X
+        subs.forEach((sb, i) => {
+          const on = i === si; g.font = `${on ? 800 : 600} 20px ${FONT}`
+          const w = g.measureText(sb.name).width + 40, hv = ease(`sub${ci}_${i}`, on || overRect(sx, 66, w, 40))
+          hit(sx, 66, w, 40, () => { editing = false; sel = firstOf(ci, i); since = performance.now() })
+          g.fillStyle = on ? '#fff' : `rgba(255,255,255,${0.5 + 0.3 * hv})`; g.fillText(sb.name, sx + 20, 94)
+          if (on) { g.fillStyle = CYAN; g.fillRect(sx + 8, 102, w - 16, 3) }
+          sx += w
+        })
+        g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(X, 106, W, 1.5)
       }
-      if (lastCi !== ci) { top = 0; lastCi = ci }
-      const at = mine.indexOf(sel); if (at < top) top = at
-      while (top < at && !place(top).some(r => r.fi === sel)) top++ // 고른 항목이 보일 때까지만 스크롤
-      const shown = place(top), more = mine.length - top - shown.length
-      g.fillStyle = ICE; g.font = `700 13px ${FONT}`; g.textAlign = 'right'
-      if (top > 0) g.fillText(`▲ 위에 ${top}개 더`, X + W, 112) // 분류 이름 줄의 오른쪽 빈 곳
-      if (more > 0) g.fillText(`▼ 아래에 ${more}개 더`, X + W, 676) // 항목 줄 아래, 안내 키캡 줄의 오른쪽
-      g.textAlign = 'left'
-      shown.forEach(({ fi, y, head }) => {
-        if (head) { // 소제목 줄: 글자 + 오른쪽으로 가는 가는 선
-          g.font = `800 14px ${FONT}`; g.fillStyle = ICE; g.textAlign = 'left'; g.fillText(head, X + 4, y - HEAD + 20)
-          const hw = g.measureText(head).width; g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(X + 16 + hw, y - HEAD + 15, W - 16 - hw, 1.5)
-        }
+      const RH = 50, GAP = 8
+
+      mine.forEach((fi, r) => {
+        const y = 134 + r * (RH + GAP)
         const it = FLAT[fi].item, on = fi === sel, vx = X + LW + 14, vw = W - LW - 14
         hit(X, y, W, RH, () => { if (sel !== fi) editing = false; sel = fi; if (on && it.go) press('Enter') }, () => { if (!editing) sel = fi })
         const k = ease('opt' + fi, on)
@@ -256,7 +288,7 @@ export const Settings = (sm: SceneManager): Scene => {
       })
 
       // 오른쪽: 실시간 미리보기(노트 속도·색·불투명도를 바꾸는 분류에서만) + 고른 항목 설명(INFO)
-      const hasPv = CATS[ci].name === '연출' || CATS[ci].name === '플레이'
+      const hasPv = !!subs[si].pv
       if (hasPv) {
         card(g, 868, 90, 372, 316, 'PREVIEW')
         drawPreview(g)
@@ -269,7 +301,7 @@ export const Settings = (sm: SceneManager): Scene => {
 
       // 아래 안내 (알약 키캡, 눌러도 된다)
       let hx = 48
-      for (const [k, label, real] of [['↑↓', '선택', null], ['←→', '변경', null], ['Tab', '분류', undefined], ['Enter', '선택', undefined], ['Esc', '닫기', undefined]] as [string, string, string | null | undefined][]) hx = chip(g, hx, 690, k, label, '#fff', real)
+      for (const [k, label, real] of [['↑↓', '선택', null], ['←→', '변경', null], ['Tab', '큰 분류', undefined], ['Q E', '세부 탭', null], ['Enter', '선택', undefined], ['Esc', '닫기', undefined]] as [string, string, string | null | undefined][]) hx = chip(g, hx, 690, k, label, '#fff', real)
     },
     keydown(e) {
       if (editing) { // 숫자 입력 중에는 다른 키가 장면을 건드리지 않게 여기서 다 받는다
@@ -281,7 +313,9 @@ export const Settings = (sm: SceneManager): Scene => {
       }
       if (e.key === 'Escape') { sm.go(back, backData); return }
       if (e.key === 'Tab') { e.preventDefault(); jump(e.shiftKey ? -1 : 1); return }
-      const mine = FLAT.map((f, i) => (f.ci === FLAT[sel].ci ? i : -1)).filter(i => i >= 0), at = mine.indexOf(sel)
+      if (/^[qQ]$/.test(e.key) || e.key === 'PageUp') { jumpSub(-1); return }
+      if (/^[eE]$/.test(e.key) || e.key === 'PageDown') { jumpSub(1); return }
+      const mine = FLAT.map((f, i) => (f.ci === FLAT[sel].ci && f.si === FLAT[sel].si ? i : -1)).filter(i => i >= 0), at = mine.indexOf(sel)
       if (e.key === 'ArrowDown') sel = mine[(at + 1) % mine.length]
       else if (e.key === 'ArrowUp') sel = mine[(at + mine.length - 1) % mine.length]
       else if (e.key === 'Enter' && FLAT[sel].item.go) open(FLAT[sel].item)
