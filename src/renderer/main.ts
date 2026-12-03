@@ -116,6 +116,7 @@ const fpsLimit = () => {
   if (onBattery.v) use(settings.fpsBatOn, settings.fpsBat)
   return cap
 }
+loop.free = !settings.vsync
 startLoop(dt => sm.update(dt), () => {
   loop.cap = fpsLimit()
   loop.guard = !!settings.fpsGuard
