@@ -166,3 +166,14 @@ test('백업: 계정·랭킹이 날짜 폴더에 복사된다', async () => {
   assert.equal(day.length, 1)
   assert.ok(fs.existsSync(path.join(data, 'backups', day[0], 'users.json')))
 })
+
+test('로그인 시도 제한: 동시에 한꺼번에 보내도 8번을 넘겨 시도할 수 없다', async () => {
+  const tries = await Promise.all(Array.from({ length: 20 }, () => fetch(`${base}/auth/login`, { method: 'POST', headers: { 'cf-connecting-ip': '10.9.9.9' }, body: JSON.stringify({ id: 'burst_user', pw: 'wrongpassword' }) }).then(r => r.status)))
+  assert.equal(tries.filter(s => s === 401).length, 8)
+  assert.equal(tries.filter(s => s === 429).length, 12)
+})
+
+test('곡 목록: 영상·음원이 아닌 파일에는 수정 시각(t)이 있어 앱이 바뀐 파일만 받는다', async () => {
+  const files = (await (await fetch(`${base}/songs/index.json`)).json()).flatMap(s => s.files)
+  assert.ok(files.every(f => (/\.mp4$/.test(f.name) ? f.t === undefined : f.t > 0)))
+})

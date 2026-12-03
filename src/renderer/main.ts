@@ -1,6 +1,6 @@
 import './tauriApi' // 가장 먼저: Storage 등이 불러올 때 window.api를 읽는다
 import { SceneManager } from './core/SceneManager'
-import { loop, startLoop } from './core/GameLoop'
+import { loop, slowLimit, startLoop } from './core/GameLoop'
 import { drawStatsHud } from './render/statsHud'
 import { Title } from './scenes/Title'
 import { Loading } from './scenes/Loading'
@@ -101,7 +101,7 @@ function fitCanvas() {
   g.setTransform(w / 1280, 0, 0, h / 720, 0, 0)
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = (['low', 'medium', 'high'] as const)[settings.aa] ?? 'high' // 기본값(low)은 큰 커버·배경을 줄여 그릴 때 가장자리가 계단져 보인다. 캔버스 크기를 바꾸면 초기화되므로 매 프레임 지정
   const now = performance.now(), dt = now - lastT; lastT = now
-  if (dt < 100) { frameMs += (dt - frameMs) * 0.05; slow = frameMs > 22 ? slow + 1 : 0; if (slow > 120 && cap > 1920) { cap = cap > 2560 ? 2560 : 1920; slow = 0; frameMs = 16.7; loweredAt = now } }
+  if (dt < 100) { frameMs += (dt - frameMs) * 0.05; slow = frameMs > slowLimit(22) ? slow + 1 : 0; if (slow > 120 && cap > 1920) { cap = cap > 2560 ? 2560 : 1920; slow = 0; frameMs = 16.7; loweredAt = now } }
   if (cap < 3840 && !retried && loweredAt && now - loweredAt > 60000) { cap = cap < 2560 ? 2560 : 3840; retried = true; frameMs = 16.7; slow = 0 } // 창이 가려졌다 돌아온 큰 dt는 느린 탓이 아니므로 제외
 }
 // 상황별 FPS 제한: 켜 둔 것 중 지금 해당하는 것의 가장 낮은 값 (없으면 0 = 제한 없음)

@@ -1,6 +1,7 @@
 import type { Scene, SceneManager } from '../core/SceneManager'
 import type { Chart, Note, Song } from '../../shared/types'
 import { AudioClock } from '../core/AudioClock'
+import { slowLimit } from '../core/GameLoop'
 import { HIT_WIN, JUDGES, MAX_WIN, MISS, ScoreKeeper, judgeMul, judgeOf, pickTarget } from '../game/ScoreKeeper'
 import { buildChart } from '../game/AutoChart'
 import { randomize } from '../game/randomize'
@@ -237,7 +238,7 @@ export const Play = (sm: SceneManager): Scene => {
       void load()
     },
     update(dt) {
-      if (ready && !paused && !resumeAt && !finished && settings.bg && dt < 0.25) { slowMs += (dt * 1000 - slowMs) * 0.05; if (slowMs > 24) lowQ = true } // 큰 dt(창 전환·멈춤)는 느린 컴퓨터 탓이 아니므로 제외
+      if (ready && !paused && !resumeAt && !finished && settings.bg && dt < 0.25) { slowMs += (dt * 1000 - slowMs) * 0.05; if (slowMs > slowLimit(24)) lowQ = true } // 큰 dt(창 전환·멈춤)는 느린 컴퓨터 탓이 아니므로 제외
       if (video && ready) {
         const t = clock.songTime
         if (paused || resumeAt || t < 0) video.pause()
@@ -394,7 +395,6 @@ export const Play = (sm: SceneManager): Scene => {
       // 체력 게이지: 기어 양옆 틀 안의 세로 막대 두 줄. 가득 → 하늘색, 절반 아래 → 금색, 25% 아래 → 깜빡이는 빨강
       dispHp += (sk.hp - dispHp) * 0.2
       const hy = 90, hh = JUDGE_Y - hy, fillH = (hh * dispHp) / 100
-      g.fillStyle = dispHp > 50 ? gs.accent : dispHp > 25 ? AMBER : (Math.floor(performance.now() / 160) % 2 ? '#ff5a6e' : '#ff9aa6')
       for (const gx of [FIELD_X - 21, FIELD_X + fw + 13]) {
         g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(gx, hy, 8, hh)
         g.fillStyle = dispHp > 50 ? gs.accent : dispHp > 25 ? AMBER : (Math.floor(performance.now() / 160) % 2 ? '#ff5a6e' : '#ff9aa6')
@@ -434,7 +434,6 @@ export const Play = (sm: SceneManager): Scene => {
       g.textAlign = 'center'
       if (settings.hudCombo === 1) drawCombo()
       if (settings.hudJudge === 1) drawJudge()
-      g.textAlign = 'left'
       g.textAlign = 'left'
       // 곡 정보 카드: 필드와 안 겹치는 빈 쪽에 둔다 (가운데=왼쪽 끝, 왼쪽 필드=필드 오른쪽, 오른쪽 필드=점수 카드 옆)
       const px = [FIELD_X + fw + 100, 24, 380][settings.align] ?? 24, pw = [400, 320, 340][settings.align] ?? 400, py = 24, iw = pw - 40

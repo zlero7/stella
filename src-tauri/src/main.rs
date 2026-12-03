@@ -119,6 +119,16 @@ fn state_save(store: tauri::State<StateStore>, key: String, value: String) {
     let _ = fs::write(&tmp, serde_json::to_vec(&*m).unwrap_or_default()).and_then(|_| fs::rename(&tmp, &store.path));
 }
 
+// 저장 파일을 읽는다. 파일은 있는데 깨졌으면 원본을 옆에 남긴다: 빈 값으로 시작한 뒤의 저장이 로그인·기록을 덮어 없애지 않게
+fn load_state(path: &Path) -> BTreeMap<String, String> {
+    let Ok(bytes) = fs::read(path) else { return BTreeMap::new() };
+    serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+        let t = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
+        let _ = fs::copy(path, path.with_file_name(format!("state.broken-{t}.json")));
+        BTreeMap::new()
+    })
+}
+
 // 대결: 한 번에 한 명과 TCP로 연결해 JSON 한 줄씩 주고받는다. 렌더러는 'net' 이벤트로 열림·메시지·끊김을 받는다
 struct Net { writer: Mutex<Option<TcpStream>>, gen: AtomicU64 } // gen이 바뀌면 이전 연결의 스레드는 스스로 끝낸다
 
@@ -222,7 +232,7 @@ fn list_monitors(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     Ok(v.iter().enumerate().map(|(i, m)| {
         let s = m.size(); let r = s.width as f64 / s.height.max(1) as f64;
         let ratio = if (r - 16.0 / 9.0).abs() < 0.02 { " 16:9" } else if (r - 1.6).abs() < 0.02 { " 16:10" } else if (r - 4.0 / 3.0).abs() < 0.02 { " 4:3" } else if r > 2.3 && r < 2.45 { " 21:9" } else { "" };
-        let name = m.name().map(|n| n.trim_start_matches("\\.\\").to_string()).unwrap_or_else(|| "모니터".into());
+        let name = m.name().map(|n| n.trim_start_matches(r"\\.\").to_string()).unwrap_or_else(|| "모니터".into());
         format!("{}. {} ({}×{}{})", i + 1, name, s.width, s.height, ratio)
     }).collect())
 }
@@ -308,7 +318,7 @@ fn main() {
             let dir = app.path().app_data_dir()?;
             fs::create_dir_all(&dir)?;
             let path = dir.join("state.json");
-            let map: BTreeMap<String, String> = fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+            let map = load_state(&path);
             // 렌더러가 시작할 때 동기로 읽을 수 있게 페이지에 미리 심는다
             let init = format!("window.__STATE__ = {};", serde_json::to_string(&map)?);
             // 저장된 화면 모드(설정의 screen)로 시작한다. 처음이면 전체화면. 깜박임 없이 처음부터 그 모양으로 연다
@@ -336,6 +346,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn broken_state_is_kept() {
+        let dir = std::env::temp_dir().join(format!("stella-state-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("state.json");
+        fs::write(&path, "{").unwrap();
+        assert!(load_state(&path).is_empty());
+        let kept = fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("state.broken-"));
+        fs::remove_dir_all(&dir).unwrap();
+        assert!(kept);
+    }
 
     #[test]
     fn chart_file_names() {

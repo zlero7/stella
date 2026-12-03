@@ -4,7 +4,9 @@ export let frameT = performance.now()
 // 화면 갱신 상한(fps, 0이면 제한 없음)과 실제로 그려진 fps.
 // auto: 제한이 없는데 수직동기가 꺼져 있어 requestAnimationFrame이 주사율을 넘어 폭주할 때(1000fps 안팎) 걸리는 안전 상한.
 // 그리기 명령이 화면보다 훨씬 빨리 쌓이면 입력과 화면이 몇십~몇백 ms씩 밀려 게임이 안 되므로, 폭주를 감지하면 스스로 묶는다
-export const loop = { cap: 0, fps: 0, auto: 0, guard: true, free: false } // free: 수직동기를 끄고 켠 실행
+export const loop = { cap: 0, fps: 0, auto: 0, guard: true, free: false, display: 0 } // free: 수직동기를 끄고 켠 실행 · display: 제한 없을 때 본 가장 짧은 평균 프레임 간격(ms), 이 화면이 낼 수 있는 속도
+// '느린 PC'로 볼 프레임 간격(ms): FPS 제한이나 낮은 주사율(원격 화면 32Hz 등) 때문에 긴 것은 느린 게 아니다
+export const slowLimit = (base: number) => Math.max(base, loop.cap ? 1300 / loop.cap : 0, loop.display * 1.3)
 // guard: 폭주 방지를 쓸지 (설정)
 const AUTO_CAP = 240, RUNAWAY_FPS = 300
 
@@ -47,12 +49,13 @@ export function startLoop(update: (dt: number) => void, render: () => void) {
   }
   port.port1.onmessage = wait
   const frame = (now: number) => {
-    const cap = loop.cap || (loop.guard ? loop.auto : 0), iv = 1000 / (cap || 1000)
+    const auto = loop.guard && loop.free ? loop.auto : 0, cap = loop.cap || auto, iv = 1000 / (cap || 1000) // 폭주는 수직동기를 껐을 때만 있다 (360Hz 모니터를 240으로 묶지 않게)
     if (cap && now < next - 1) { if (loop.free) wait(); else requestAnimationFrame(frame); return } // 상한보다 빠르면 이번 프레임은 건너뛴다 (1ms 여유: 주사율과 딱 맞을 때 한 프레임씩 거르지 않게)
     next = cap ? Math.max(next + iv, now - iv) : now; count++ // 다음 그릴 시각을 간격만큼씩 밀어 평균이 상한에 맞는다 (144Hz에서 60 제한이 48로 떨어지지 않게). 오래 멈췄다 오면 따라잡지 않고 다시 맞춘다
     if (now - since >= 500) {
       loop.fps = Math.round(count * 1000 / (now - since)); count = 0; since = now
-      if (loop.guard && !loop.cap && !loop.auto && loop.fps > RUNAWAY_FPS) loop.auto = AUTO_CAP // 제한을 안 걸었는데 주사율보다 한참 빠르게 돈다 = 수직동기 꺼짐
+      if (!loop.cap && !auto && loop.fps) loop.display = Math.min(loop.display || Infinity, 1000 / loop.fps)
+      if (loop.guard && loop.free && !loop.cap && !loop.auto && loop.fps > RUNAWAY_FPS) loop.auto = AUTO_CAP // 제한을 안 걸었는데 주사율보다 한참 빠르게 돈다 = 수직동기 꺼짐
     }
     const w0 = performance.now(), dt = now - last
     frameT = now

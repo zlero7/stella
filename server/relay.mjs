@@ -38,10 +38,12 @@ const servable = n => n === 'meta.json' || CHART.test(n) || (MEDIA.exec(n) && [.
 let indexCache = { at: 0, body: '', etag: '' }
 const lvCache = new Map() // 채보 파일 → [수정시각, 레벨]: 목록을 만들 때마다 수천 개를 다시 읽지 않는다
 const levelOfChart = p => { try { const m = fs.statSync(p).mtimeMs, c = lvCache.get(p); if (c && c[0] === m) return c[1]; const lv = +JSON.parse(fs.readFileSync(p, 'utf8')).level || 0; lvCache.set(p, [m, lv]); return lv } catch { return 0 } }
-function songIndex() {
-  if (Date.now() - indexCache.at < 30000) return indexCache.body
+// 곡이 수백 개라 한 번에 만들면 0.6초 넘게 서버(대전 점수 전달까지)가 멈춘다: 몇 곡마다 다른 일에 차례를 넘기며 만들고, 만드는 동안에는 이전 목록을 준다
+async function buildIndex() {
   const out = []
+  let n = 0
   for (const d of fs.readdirSync(SONGS, { withFileTypes: true })) {
+    if (++n % 10 === 0) await new Promise(setImmediate)
     if (!d.isDirectory() || !/^[\w-]{1,64}$/.test(d.name)) continue
     const dir = path.join(SONGS, d.name)
     let meta, names
@@ -54,12 +56,17 @@ function songIndex() {
     let fl; try { fl = files.map(name => { const s = fs.statSync(path.join(dir, name)); return { name, size: s.size, mt: AUDIO.includes(name.split('.').pop().toLowerCase()) ? 0 : Math.round(s.mtimeMs) } }) } catch { continue } // 곡을 다시 만드는 중에 파일이 사라졌으면 이번 목록에서만 뺀다 (목록 전체가 실패하지 않게). 영상·음원은 크기만 본다 (다시 만들어 시각만 바뀐 큰 파일 때문에 모두가 다시 받지 않게)
     // v: 곡 내용의 지문. 앱은 받아 둔 곡의 v가 서버와 다르면 그 곡을 다시 받는다 (채보를 고쳐도 유저에게 전해지게)
     const lv = {}; for (const c of meta.charts) { const l = levelOfChart(path.join(dir, c)); if (l) lv[c.replace(/\.json$/, '')] = l } // 곡 선택의 레벨순 정렬·레벨 표시용 (예: '4k-hard': 9)
-    out.push({ dir: d.name, lv, meta, v: crypto.createHash('sha1').update(JSON.stringify(fl)).digest('hex').slice(0, 10), files: fl.map(({ name, size }) => ({ name, size })) })
+    out.push({ dir: d.name, lv, meta, v: crypto.createHash('sha1').update(JSON.stringify(fl)).digest('hex').slice(0, 10), files: fl.map(({ name, size, mt }) => ({ name, size, ...(mt && { t: mt }) })) })
   }
   const body = JSON.stringify(out)
   indexCache = { at: Date.now(), body, etag: '"' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 16) + '"' }
+}
+let building
+function songIndex() {
+  if (Date.now() - indexCache.at >= 30000) building ??= buildIndex().catch(e => log('목록 오류', e.message)).finally(() => { building = undefined })
   return indexCache.body
 }
+await buildIndex().catch(e => console.error('목록 오류', e.message)) // 첫 목록은 요청을 받기 전에 만든다
 const CHUNK = 2 << 20
 function sendSong(req, res, dir, file) {
   const p = path.join(SONGS, dir, file)
@@ -155,7 +162,9 @@ const nickRejected = (res, nick, self = '') => {
 // 로그인·비밀번호 변경이 같이 쓰는 실패 횟수 제한: 아이디+IP 8번, IP 30번 (15분)
 const FAIL_WIN = 15 * 60 * 1000
 const lockedOut = (id, ip) => spent(`fail|${id}|${ip}`, 8, FAIL_WIN) || spent('failip|' + ip, 30, FAIL_WIN)
-const noteFail = (id, ip) => { bump(`fail|${id}|${ip}`, FAIL_WIN); bump('failip|' + ip, FAIL_WIN) }
+// 비밀번호 계산(await)보다 먼저 세고 맞으면 되돌린다: 계산 뒤에 세면 동시에 보낸 요청이 모두 제한을 통과한다
+const noteTry = (id, ip) => { bump(`fail|${id}|${ip}`, FAIL_WIN); bump('failip|' + ip, FAIL_WIN) }
+const noteOk = (id, ip) => { buckets.delete(`fail|${id}|${ip}`); const b = buckets.get('failip|' + ip); if (b) b[1]-- }
 const AVATARS = path.join(DATA, 'avatars'), AVATAR_MAX = 64 * 1024
 // 백업 (그날 마지막 것이 남고, 7일치만 둔다). 다른 드라이브에 두려면 STELLA_BACKUP
 function backup() {
@@ -209,9 +218,10 @@ async function authApi(req, res, route) {
   }
   // 로그인
   if (lockedOut(id, ip)) return json(res, 429, { error: '실패가 너무 많습니다. 잠시 후 다시 해 주세요' })
+  noteTry(id, ip)
   const u = users[id], h = await kdf(pw.slice(0, 64), u ? Buffer.from(u.salt, 'hex') : DUMMY)
-  if (!u || pw.length > 64 || !crypto.timingSafeEqual(h, Buffer.from(u.hash, 'hex'))) { noteFail(id, ip); return json(res, 401, { error: '아이디 또는 비밀번호가 틀렸습니다' }) }
-  buckets.delete(`fail|${id}|${ip}`)
+  if (!u || pw.length > 64 || !crypto.timingSafeEqual(h, Buffer.from(u.hash, 'hex'))) { return json(res, 401, { error: '아이디 또는 비밀번호가 틀렸습니다' }) }
+  noteOk(id, ip)
   return json(res, 200, { token: issue(u), id: u.id, nick: u.nick })
 }
 
@@ -278,7 +288,7 @@ function rankApi(req, res, dir, key) {
 // 프로필(레벨·티어·DJ CLASS·꾸미기)과 래더 결과 API. 모두 로그인(Bearer 토큰)이 필요하다
 const ladder = createLadder({
   len: (dir, diff, keys = 4) => chartLen(dir, `${keys}k-${diff}`) ?? 0,
-  pool: (keys = 4) => JSON.parse(songIndex()).filter(s => s.meta.charts?.includes(`${keys}k-hard.json`) && s.meta.title).map(s => ({ dir: s.dir, diff: 'hard', title: s.meta.title, artist: s.meta.artist ?? '' })),
+  pool: (keys = 4) => JSON.parse(songIndex() || '[]').filter(s => s.meta.charts?.includes(`${keys}k-hard.json`) && s.meta.title).map(s => ({ dir: s.dir, diff: 'hard', title: s.meta.title, artist: s.meta.artist ?? '' })),
   save: () => saveUsersSoon(), log
 })
 setInterval(() => { try { ladder.tick() } catch (e) { log('래더 오류', e.message) } }, 2000).unref() // 곡 목록을 못 읽는 등 한 번의 오류가 서버를 끄지 않게
@@ -327,8 +337,10 @@ async function playerApi(req, res, url) {
   if (url === '/profile/password') { // 비밀번호 변경: 현재 비밀번호를 확인하고(틀리면 로그인 실패와 같은 횟수 제한), 지금 기기 말고는 모두 로그아웃시킨다. 403: 401은 앱이 "로그아웃됨"으로 읽는다
     const ip = ipOf(req), old = String(m.old ?? ''), pw = String(m.pw ?? '')
     if (lockedOut(user.id, ip)) return json(res, 429, { error: '실패가 너무 많습니다. 잠시 후 다시 해 주세요' })
+    noteTry(user.id, ip)
     const same = old.length <= 64 && crypto.timingSafeEqual(await kdf(old, Buffer.from(user.salt, 'hex')), Buffer.from(user.hash, 'hex'))
-    if (!same) { noteFail(user.id, ip); return json(res, 403, { error: '현재 비밀번호가 틀렸습니다' }) }
+    if (!same) return json(res, 403, { error: '현재 비밀번호가 틀렸습니다' })
+    noteOk(user.id, ip)
     if (pw.length < 8 || pw.length > 64) return json(res, 400, { error: '새 비밀번호는 8~64자입니다' })
     if (pw.toLowerCase() === user.id) return json(res, 400, { error: '아이디와 같은 비밀번호는 쓸 수 없습니다' })
     if (pw === old) return json(res, 400, { error: '지금 비밀번호와 같습니다' })
@@ -353,6 +365,7 @@ const server = http.createServer((req, res) => {
   else if (url === '/songs/index.json') {
     try { // ETag: 곡이 안 바뀌었으면 240KB를 다시 보내지 않는다
       const body = songIndex()
+      if (!body) throw new Error('곡 목록을 아직 만들지 못했습니다')
       if (req.headers['if-none-match'] === indexCache.etag) { res.writeHead(304, { ...CORS, ETag: indexCache.etag }); res.end(); return }
       res.writeHead(200, { ...CORS, 'Content-Type': 'application/json; charset=utf-8', ETag: indexCache.etag, 'Cache-Control': 'no-cache' }); res.end(body)
     } catch (e) { log('목록 오류', e.message); res.destroy() }

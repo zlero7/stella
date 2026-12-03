@@ -1,6 +1,7 @@
 import type { Song } from '../../shared/types'
 import { account, settings } from './Storage'
 import { DEFAULT_RELAY, relayUrl } from '../core/Versus'
+import { changedFiles, sigsOf, type SongFile } from './songDiff'
 
 // 난이도 목록: easy/normal/hard/stella는 항상 있고(없으면 음원에서 자동 생성), 폴더에 있는 같은 키 수의 다른 채보도 추가
 export function diffsOf(song: Song): string[] {
@@ -43,11 +44,15 @@ export const songTitle = (dir: string) => {
 export const diffName = (d: string) => d.toUpperCase()
 
 // ---- 서버 곡 목록: 곡은 서버 목록(/songs/index.json)에 있는 것만 보인다. 이 PC에 없는 곡은 고를 때 받아 온다 ----
-interface Entry { dir: string; meta: Song['meta']; v?: string; lv?: Record<string, number>; files: { name: string; size: number }[] }
+interface Entry { dir: string; meta: Song['meta']; v?: string; lv?: Record<string, number>; files: SongFile[] }
 // 받아 둔 곡의 서버 지문(v): 서버의 v가 바뀌면(채보를 고치는 등) 그 곡을 다시 받는다. 기록이 없는 예전 곡은 지금 서버 것으로 보고 시작한다
 const VER_KEY = 'stella.songVer'
 const readVers = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(VER_KEY) ?? '{}') } catch { return {} } }
 const writeVers = (v: Record<string, string>) => { try { localStorage.setItem(VER_KEY, JSON.stringify(v)) } catch { /* 저장 못 해도 이번 실행은 계속 */ } }
+// 받아 둔 곡의 파일별 지문: 곡이 바뀌면 지문이 다른 파일만 받는다
+const FILES_KEY = 'stella.songFiles'
+const readSigs = (): Record<string, Record<string, string>> => { try { return JSON.parse(localStorage.getItem(FILES_KEY) ?? '{}') } catch { return {} } }
+const writeSigs = (v: Record<string, Record<string, string>>) => { try { localStorage.setItem(FILES_KEY, JSON.stringify(v)) } catch { /* 못 남기면 다음에 전부 받는다 */ } }
 let entries: Entry[] = []
 const remoteDirs = new Set<string>()
 const CACHE_KEY = 'stella.songIndex' // 서버에 못 닿을 때 마지막으로 받은 목록
@@ -66,18 +71,20 @@ export async function loadSongs(): Promise<Song[]> {
   }
   const have = new Map(((await window.api?.scanSongs()) ?? []).map(s => [s.dir, s]))
   remoteDirs.clear()
-  const vers = readVers()
+  const vers = readVers(), sigs = readSigs()
   let changed = false
   const list = entries.map(e => {
     const local = have.get(e.dir)
+    if (!local) delete sigs[e.dir] // 곡 폴더가 없어졌으면 처음부터 받는다
     if (local && e.v) {
       if (!vers[e.dir]) { vers[e.dir] = e.v; changed = true }
-      if (vers[e.dir] === e.v) return local
+      if (vers[e.dir] === e.v) { sigs[e.dir] = sigsOf(e.files); return local }
     } else if (local) return local
     remoteDirs.add(e.dir) // 이 PC에 없거나, 서버에서 바뀐 곡
     return { dir: e.dir, meta: e.meta, remote: true }
   })
   if (changed) writeVers(vers)
+  writeSigs(sigs)
   const known = new Set(entries.map(e => e.dir))
   for (const s of have.values()) if (!known.has(s.dir)) list.push(s) // 서버 목록에 없는 곡도 이 PC 곡 폴더에 있으면 보인다 (서버가 꺼져 있을 때, 또는 방금 직접 넣은 곡)
   return list
@@ -112,7 +119,8 @@ const msgOf = (err: unknown) => err instanceof Error && /Failed to fetch|Network
 async function download(s: Song, progress: (p: number) => void, signal: AbortSignal) {
   const e = entries.find(x => x.dir === s.dir)
   if (!e) throw new Error('서버 목록에 없는 곡')
-  const total = e.files.reduce((n, f) => n + f.size, 0) || 1
+  const need = changedFiles(e.files, readSigs()[s.dir])
+  const total = need.reduce((n, f) => n + f.size, 0) || 1
   let done = 0
   const stop = new AbortController() // 하나가 실패하면 나머지도 멈춘다
   signal.addEventListener('abort', () => stop.abort())
@@ -146,7 +154,7 @@ async function download(s: Song, progress: (p: number) => void, signal: AbortSig
       }
     }
   }
-  const rest = e.files.filter(f => f.name !== 'meta.json'), meta = e.files.find(f => f.name === 'meta.json')
+  const rest = need.filter(f => f.name !== 'meta.json'), meta = need.find(f => f.name === 'meta.json')
   let next = 0
   try {
     await Promise.all(Array.from({ length: Math.min(4, rest.length) }, async () => { while (next < rest.length) await get(rest[next++]) }))
@@ -154,4 +162,5 @@ async function download(s: Song, progress: (p: number) => void, signal: AbortSig
   } catch (err) { stop.abort(); throw new Error(msgOf(err)) }
   remoteDirs.delete(s.dir)
   if (e.v) writeVers({ ...readVers(), [s.dir]: e.v })
+  writeSigs({ ...readSigs(), [s.dir]: sigsOf(e.files) })
 }
