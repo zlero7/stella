@@ -257,7 +257,6 @@ const chartLen = (dir, key) => {
     lenCache.set(f, { mt, len, total }); return len
   } catch { return undefined }
 }
-const REQUIRE_COUNTS = false // true면 판정 개수가 없는 점수는 받지 않는다 (옛 앱 호환을 위해 아직 꺼 둔다)
 const chartTotal = (dir, key) => { chartLen(dir, key); return lenCache.get(path.join(SONGS, dir, key + '.json'))?.total } // 앱이 세는 판정 총수 [지금, 옛 앱]
 const plays = new Map() // 계정 id -> {board, at}: 지금 치고 있는 곡 (한 번 쓰면 지운다)
 function rankApi(req, res, dir, key) {
@@ -273,8 +272,8 @@ function rankApi(req, res, dir, key) {
     if (!m || typeof m !== 'object') return json(res, 400, { error: '형식' }) // 본문이 null이거나 너무 커서 비면 여기서 막는다 (예전엔 서버가 죽었다)
     const score = m.score, acc = m.acc, mc = m.mc
     if (!Number.isInteger(score) || score < 0 || score > 1_000_000 || !(acc >= 0 && acc <= 100) || !Number.isInteger(mc) || mc < 0 || mc > 99999) return json(res, 400, { error: '값' })
-    // 판정 개수(n)를 보낸 요청은 점수와 앞뒤가 맞는지 본다. 옛 앱은 n을 안 보내서 일단 받아 준다 (앱이 다 바뀌면 REQUIRE_COUNTS를 켠다)
-    if (m.n === undefined ? REQUIRE_COUNTS : !plausible({ score, acc, mc, badge: typeof m.badge === 'string' ? m.badge : '', n: m.n }, chartTotal(dir, key))) return json(res, 400, { error: '점수 검증 실패' })
+    // 판정 개수(n)가 점수와 앞뒤가 맞아야 받는다 (n을 안 보내는 옛 앱의 점수는 받지 않는다)
+    if (!plausible({ score, acc, mc, badge: typeof m.badge === 'string' ? m.badge : '', n: m.n }, chartTotal(dir, key))) return json(res, 400, { error: '점수 검증 실패' })
     const p = plays.get(user.id)
     if (p?.board !== id || Date.now() - p.at < chartLen(dir, key) * 1000 * MIN_PLAY) return json(res, 409, { error: '곡을 시작한 기록이 없거나 너무 빨리 끝났습니다' })
     const startedAt = p.at

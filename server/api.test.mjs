@@ -85,7 +85,7 @@ test('곡 파일: 음원·영상은 로그인(헤더 또는 10분짜리 ?t= 미�
 })
 
 test('랭킹: 시작 기록이 있어야, 곡 길이의 80%가 지나야, 한 번만 받는다', async () => {
-  const score = { score: 900000, acc: 99, mc: 2, badge: '' }, board = 'a-b/4k-hard'
+  const score = { score: 900000, acc: 100, mc: 2, badge: 'ALL PERFECT', n: [2, 0, 0, 0, 0, 0] }, board = 'a-b/4k-hard'
   assert.equal((await call(`/rank/${board}`, score)).status, 401)
   assert.equal((await call(`/rank/${board}`, score, tokA)).status, 409) // 시작 기록이 없다
   assert.equal((await call('/play/start', { board: 'a-b/4k-none' }, tokA)).status, 400)
@@ -93,6 +93,7 @@ test('랭킹: 시작 기록이 있어야, 곡 길이의 80%가 지나야, 한 �
   assert.equal((await call(`/rank/${board}`, score, tokA)).status, 409) // 너무 빨리
   await sleep(450)
   assert.equal((await call(`/rank/${board}`, { ...score, n: [1, 0, 0, 0, 0, 0] }, tokA)).status, 400) // 판정 개수와 점수가 안 맞으면 막는다 (시작 기록은 남는다)
+  assert.equal((await call(`/rank/${board}`, { ...score, n: undefined }, tokA)).status, 400) // 판정 개수를 안 보내면 받지 않는다
   const ok = await call(`/rank/${board}`, score, tokA); assert.equal(ok.status, 200); assert.equal(ok.body[0].score, 900000)
   assert.equal((await call(`/rank/${board}`, score, tokA)).status, 409) // 기록은 한 번 쓰면 끝
   const me = await call('/profile/me', undefined, tokA); assert.equal(me.body.plays, 1)
@@ -100,12 +101,12 @@ test('랭킹: 시작 기록이 있어야, 곡 길이의 80%가 지나야, 한 �
 })
 
 test('랭킹 옵션: opt를 저장해 순위에 같이 내려주고, 옛 제출·잘못된 opt는 opt 없이 받는다', async () => {
-  const board = 'a-b/4k-hard', score = { score: 900000, acc: 99, mc: 2, badge: '' }
+  const board = 'a-b/4k-hard', score = { score: 900000, acc: 100, mc: 2, badge: 'ALL PERFECT', n: [2, 0, 0, 0, 0, 0] }
   const play = async body => { await call('/play/start', { board }, tokB); await sleep(450); return call(`/rank/${board}`, body, tokB) }
   let r = await play({ ...score, opt: { j: 1, r: 1, m: 0, f: 2 } }); assert.equal(r.status, 200)
   assert.deepEqual(r.body.find(x => x.nick === 'Bob').opt, { j: 1, r: 1, m: 0, f: 2 })
   assert.equal((await call(`/rank/${board}`)).body.find(x => x.nick === 'Bob').opt.j, 1) // 조회에도 같이
-  r = await play({ ...score, score: 950000, acc: 99, opt: { j: 9, r: 0, m: 0, f: 0 } }); assert.equal(r.status, 200) // 잘못된 값: 거절하지 않고 opt만 뺀다
+  r = await play({ ...score, score: 950000, opt: { j: 9, r: 0, m: 0, f: 0 } }); assert.equal(r.status, 200) // 잘못된 값: 거절하지 않고 opt만 뺀다
   assert.equal(r.body.find(x => x.nick === 'Bob').opt, undefined)
   assert.equal(r.body.find(x => x.nick === 'Bob').score, 950000)
   assert.equal(r.body.find(x => x.nick === 'Nova' || x.nick === 'Star').opt, undefined) // 옛 앱(opt 없음)의 기록은 그대로
