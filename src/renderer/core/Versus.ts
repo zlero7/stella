@@ -50,8 +50,10 @@ export async function waitFor(cond: () => unknown, ms: number) {
   while (!cond()) { if (vs.closed || performance.now() - t0 > ms) return false; await sleep(50) }
   return true
 }
+let session = 0 // 연결을 닫을 때마다 오른다: 곡을 받는 동안 나갔으면 늦게 온 결과를 버린다
 export function resetRound() { vs.peer = fresh(); vs.peerDone = undefined; vs.peerReady = false; vs.chart = undefined; vs.ack = undefined }
 export function closeVersus() {
+  session++
   if (ws) { const s = ws; ws = undefined; s.close() }
   window.api?.net?.close(); vs.open = false; vs.closed = false; vs.peerNick = ''; vs.code = ''; vs.relayErr = ''; vs.l = undefined; resetRound()
 }
@@ -107,6 +109,7 @@ async function onMsg(m: Msg) {
     } break
     case 'l_start': { // 곡이 정해졌다: 이 PC에 없으면 서버에서 받고 준비를 알린다
       const l = vs.l; if (!l) break
+      const my = session
       resetRound(); l.state = 'prep'; l.pick = num(m.idx, -1); l.starting = true; l.roundRes = ''; l.final = false
       l.round = num(m.round, 1); l.order = Array.isArray(m.order) ? (m.order as unknown[]).map(x => num(x, -1)) : []
       if (Array.isArray(m.wins)) l.wins = [num(m.wins[0]), num(m.wins[1])]
@@ -115,6 +118,7 @@ async function onMsg(m: Msg) {
       if (ok) try { await ensureSong(song!, () => {}) } catch { ok = false }
       // 남은 판의 곡도 미리 받아 둔다: 다음 판에서 기다리지 않게
       if (ok) for (const i of l.order) { const x = l.songs[i], s = x && all.find(y => y.dir === x.dir); if (s?.remote) void ensureSong(s, () => {}).catch(() => {}) }
+      if (my !== session) break
       if (!ok) { l.state = 'cancel'; l.msg = '곡을 받지 못했습니다'; break }
       send({ t: 'l_ready' }); break
     }
@@ -123,9 +127,10 @@ async function onMsg(m: Msg) {
     case 'l_go': if (vs.l) { vs.role = m.role === 'host' ? 'host' : 'guest'; vs.l.state = 'go' } break
     case 'hello': vs.peerNick = String(m.nick ?? '').slice(0, 16) || 'PLAYER'; break
     case 'pick': { // 손님: 방장이 곡을 골랐다. 이 PC에 있으면 바로 플레이로 들어간다 (채보는 곧 방장이 보내 준다)
-      const song = (await loadSongs()).find(s => s.dir === m.dir), keys = num(m.keys)
+      const my = session, song = (await loadSongs()).find(s => s.dir === m.dir), keys = num(m.keys)
       let ok = !!song && (keys === 4 || keys === 6) && !!song.meta.audio
       if (ok) try { await ensureSong(song!, () => {}) } catch { ok = false } // 서버 목록의 곡이면 받아 둔다
+      if (my !== session) break
       resetRound()
       send({ t: 'ack', ok })
       if (ok) sm.go('play', { song, diff: String(m.diff), vs: true, keys })

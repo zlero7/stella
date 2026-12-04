@@ -16,7 +16,7 @@ let cleanChart, judgeCount
 try { ({ cleanChart, judgeCount } = await import('../src/renderer/game/chartCheck.ts')) } catch (e) { console.error('채보 정리 모듈을 못 불러와 노트 총수 대조를 건너뜁니다:', e.message) }
 
 const PORT = Number(process.env.PORT) || 9777
-const MAX_ROOMS = 200, WAIT_MS = 10 * 60 * 1000 // 짝이 안 맞는 방은 10분 뒤에 닫는다
+const MAX_ROOMS = 200, ROOMS_PER_IP = 3, MAX_BUFFERED = 8 << 20, WAIT_MS = 10 * 60 * 1000 // 짝이 안 맞는 방은 10분 뒤에 닫는다
 const rooms = new Map() // 방 코드 -> 방장 소켓
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // 헷갈리는 글자(I, O, 0, 1) 제외
 const newCode = () => { for (;;) { const c = Array.from({ length: 5 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join(''); if (!rooms.has(c)) return c } }
@@ -378,8 +378,8 @@ const server = http.createServer((req, res) => {
 })
 const wss = new WebSocketServer({ server, maxPayload: 1 << 20 }) // 채보(수십 KB)가 한 메시지로 오가므로 1MB까지
 
-wss.on('connection', sock => {
-  const st = { code: '', peer: null, timer: null, alive: true } // 이 연결의 상태 (방장이면 code, 이어진 뒤에는 peer)
+wss.on('connection', (sock, req) => {
+  const st = { code: '', peer: null, timer: null, alive: true, ip: ipOf(req) } // 이 연결의 상태 (방장이면 code, 이어진 뒤에는 peer)
   sock.st = st
   sock.on('pong', () => { st.alive = true })
   sock.on('error', () => sock.terminate())
@@ -394,7 +394,10 @@ wss.on('connection', sock => {
   sock.on('close', () => clearTimeout(hello))
 
   sock.on('message', (data, isBinary) => {
-    if (st.peer) { st.peer.send(data, { binary: isBinary }); return } // 이어진 뒤: 그대로 전달
+    if (st.peer) {
+      if (st.peer.bufferedAmount > MAX_BUFFERED) { st.peer.terminate(); sock.terminate(); return } // 상대가 안 읽는데 계속 보내면 서버 메모리가 찬다
+      st.peer.send(data, { binary: isBinary }); return
+    } // 이어진 뒤: 그대로 전달
     let m
     try { m = JSON.parse(data.toString()) } catch { sock.terminate(); return }
     if (!m || typeof m !== 'object') { sock.terminate(); return } // "null" 한 줄로 아래 m.t에서 서버가 죽던 것을 막는다
@@ -406,6 +409,7 @@ wss.on('connection', sock => {
       ladder.join(sock, u, m.keys === 6 ? 6 : 4)
     } else if (m.t === 'host') {
       if (rooms.size >= MAX_ROOMS) { send(sock, { t: 'r_err', msg: '서버가 가득 찼습니다' }); sock.close(); return }
+      if ([...rooms.values()].filter(s => s.st.ip === st.ip).length >= ROOMS_PER_IP) { send(sock, { t: 'r_err', msg: '방을 너무 많이 열었습니다' }); sock.close(); return }
       st.code = newCode(); rooms.set(st.code, sock)
       st.timer = setTimeout(() => sock.terminate(), WAIT_MS)
       send(sock, { t: 'r_room', code: st.code }); log('방 열림', st.code, `(${rooms.size}개)`)

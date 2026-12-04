@@ -228,7 +228,7 @@ export const Result = (sm: SceneManager): Scene => {
         kx = chip(g, kx, 684, k, label, ICE, real, 24, 13)
     },
     keydown(e) {
-      if (e.key.toLowerCase() === 'o' && d.sk.avgMs) { // 평균 오차만큼 판정 오프셋을 바로 맞춘다 (5ms 단위)
+      if (e.key.toLowerCase() === 'o' && d.sk.avgMs && applied === undefined) { // 한 판에 한 번만 // 평균 오차만큼 판정 오프셋을 바로 맞춘다 (5ms 단위)
         const rec = Math.round(d.sk.avgMs / 5) * 5
         settings.judgeOffset = Math.min(Math.max(settings.judgeOffset - rec, -100), 100); saveSettings(); applied = settings.judgeOffset
       }

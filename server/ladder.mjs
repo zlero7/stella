@@ -169,7 +169,7 @@ export function createLadder({ pool, len = () => 0, save, log = () => {}, now = 
       for (const q of [...queue]) if (now() - q.since >= botWait && (q.user.lp ?? 0) < BOT_MAX_LP) startBot(q) // 오래 기다린 낮은 티어는 봇과
       for (const [mid, m] of matches) { // 멈춘 판과 오래된 기록 정리
         if (m.phase === 'play' && (settled(m) || now() - m.playAt > MATCH_MAX_MS)) finish(m)
-        if (m.phase === 'done' && now() - m.at > MATCH_MAX_MS + 10 * 60 * 1000) matches.delete(mid)
+        if (m.phase === 'done' && now() - (m.doneAt ??= now()) > MATCH_MAX_MS + 10 * 60 * 1000) matches.delete(mid) // 보관 시간은 끝난 때부터: 오래 걸린 매치의 결과가 바로 사라지지 않게
       }
     },
     message(sock, m) {

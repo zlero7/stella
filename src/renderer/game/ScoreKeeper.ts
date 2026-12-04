@@ -50,6 +50,7 @@ export class ScoreKeeper {
   private sum = 0
   private lossAt = -1 // 마지막으로 체력이 깎인 노트 시각과 그 시각에 깎인 합
   private lossSum = 0
+  opt?: { r: 0 | 1 | 2 | 3; m: 0 | 1; f: 0 | 1 | 2 } // 곡을 시작할 때 노트에 적용한 옵션 (도중에 설정을 바꿔도 기록에는 이것이 남는다)
   readonly mul = judgeMul.v // 이 판의 판정 강도 (MAX 개수를 세는 폭에도 쓴다)
   readonly total: number // 전체 판정 수 (롱노트는 시작·끝 각각)
   private num = 0 // 콤보 배율을 곱한 판정 점수의 합

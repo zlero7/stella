@@ -100,7 +100,7 @@ export const VsResult = (sm: SceneManager): Scene => {
       if (l?.state === 'go' && !started) { // 다음 판: 곡이 정해지고 둘 다 준비됐다
         started = true
         const pick = l.songs[l.pick]
-        void loadSongs().then(all => { const song = all.find(s => s.dir === pick?.dir); if (song) sm.go('play', { song, diff: pick.diff, vs: true, keys: d.keys, ladder: true }) })
+        void loadSongs().then(all => { const song = all.find(s => s.dir === pick?.dir); if (song && vs.l === l) sm.go('play', { song, diff: pick.diff, vs: true, keys: d.keys, ladder: true }) })
       }
     },
     keydown(e) {

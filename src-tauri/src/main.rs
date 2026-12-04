@@ -138,6 +138,7 @@ fn net_event(app: &tauri::AppHandle, kind: &str, data: Option<String>) {
 
 // 연결이 맺어진 뒤: 쓰기용 복사본을 보관하고, 받은 줄을 이벤트로 올린다 (끊기면 close)
 fn net_run(app: tauri::AppHandle, id: u64, stream: TcpStream) {
+    if app.state::<Net>().gen.load(Ordering::SeqCst) != id { return; } // 연결하는 동안 취소됨
     let _ = stream.set_nodelay(true);
     let Ok(w) = stream.try_clone() else { net_event(&app, "close", None); return };
     *app.state::<Net>().writer.lock().unwrap() = Some(w);
@@ -248,7 +249,7 @@ fn quit(app: tauri::AppHandle) { app.exit(0); }
 
 // 설정을 바꾼 뒤 다시 켜야 적용되는 항목(수직 동기화 등)을 위해 앱을 껐다 켠다
 #[tauri::command]
-fn restart_app(app: tauri::AppHandle) { app.restart() }
+fn restart_app(app: tauri::AppHandle) { app.request_restart() } // 종료 이벤트를 거쳐야 '하나만 실행' 잠금이 풀린 뒤에 다시 켜진다
 
 fn mime(p: &Path) -> &'static str {
     match ext_of(&p.to_string_lossy()).as_str() {
@@ -309,6 +310,8 @@ async fn update_install(app: tauri::AppHandle, version: String) -> Result<(), St
 
 fn main() {
     tauri::Builder::default()
+        // 두 번 켜면 저장 파일을 서로 덮어쓰므로 하나만: 다시 켜려 하면 이미 켜진 창을 앞으로 가져온다 (첫 플러그인이어야 한다)
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| { if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.set_focus(); } }))
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol("song", |_ctx, req, responder| {
             std::thread::spawn(move || responder.respond(serve(&req)));

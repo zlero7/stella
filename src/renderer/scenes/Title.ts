@@ -28,7 +28,7 @@ function glyph(g: CanvasRenderingContext2D, i: number) {
 
 export const Title = (sm: SceneManager): Scene => {
   let shown = -1, shownAt = 0, sel = 0, menu = false, since = 0, cp = 0, last = 0 // cp: 화면에 보이는 위치 (고른 칸으로 부드럽게 따라간다)
-  let updMsg = '' // 업데이트 진행·실패 안내 (비었으면 기본 안내)
+  let updMsg = '', updating = false // 업데이트 진행·실패 안내 (비었으면 기본 안내)
   const open = (v: boolean) => { menu = seen = v; since = performance.now() }
   return {
     enter() { menu = seen; since = performance.now() - 1000; void refreshProfile() },
@@ -124,9 +124,11 @@ export const Title = (sm: SceneManager): Scene => {
       g.textAlign = 'left'
     },
     keydown(e) {
+      if (updating) return // 받는 중에 곡을 치기 시작하면 설치할 때 앱이 도중에 꺼진다
       if ((e.key === 'u' || e.key === 'U') && updateInfo.value && window.api && !updMsg) { // 새 버전: 받아서 덮어 깔고 다시 시작 (곡은 그대로)
         updMsg = '새 버전을 받는 중… 끝나면 자동으로 다시 시작됩니다'
-        window.api.update(updateInfo.value.latest).catch(err => { updMsg = `업데이트 실패 (${String(err.message).slice(0, 60)}) — ${updateInfo.value?.url.replace('https://', '')} 에서 직접 받으세요` })
+        updating = true
+        window.api.update(updateInfo.value.latest).catch(err => { updating = false; updMsg = `업데이트 실패 (${String(err.message).slice(0, 60)}) — ${updateInfo.value?.url.replace('https://', '')} 에서 직접 받으세요` })
         return
       }
       if (!menu) { if (!ign(e.key) && e.key !== 'Escape') { open(true); sel = 0 } return }

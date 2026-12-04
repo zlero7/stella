@@ -9,7 +9,7 @@ import { HOLD_TICK, cleanChart, judgeCount, posAt, speedTable, ticksOf } from '.
 import { chartFile, diffName } from '../data/Songs'
 import { getBest, keyLabel, saveSettings, settings, type Best } from '../data/Storage'
 import { sfx } from '../core/Sfx'
-import { send, vs, waitFor } from '../core/Versus'
+import { closeVersus, send, vs, waitFor } from '../core/Versus'
 import { startPlay } from '../data/Rank'
 import { skinSprite } from '../game/noteSkins'
 import { prof } from '../data/Profile'
@@ -153,7 +153,7 @@ export const Play = (sm: SceneManager): Scene => {
     if (!n) return
     const dt = n.time + n.duration! - t
     dueTicks(n, t)
-    for (let k = n.tk ?? 0; dt > HIT_WIN && k < ticksOf(n.duration); k++) sk.add(MISS, -1, true) // 일찍 떼면 남은 틱은 Miss (체력은 안 깎는다)
+    for (let k = n.tk ?? 0; k < ticksOf(n.duration); k++) sk.add(dt > HIT_WIN ? MISS : 0, -1, true) // 일찍 떼면 남은 틱은 Miss (체력은 안 깎는다), 끝 판정 폭 안에서 떼면 PERFECT
     judge(dt > HIT_WIN ? MISS : judgeOf(dt), dt, lane, n.time + n.duration!) // 일찍 떼면 끝 판정 Miss
     n.state = 'done'
   }
@@ -183,6 +183,7 @@ export const Play = (sm: SceneManager): Scene => {
       if (v) { v.muted = true; v.src = URL.createObjectURL(new Blob([raw], { type: 'video/mp4' })); if (my === token) { video = v; bgSrc = undefined } else URL.revokeObjectURL(v.src) }
       buf = await clock.decode(raw)
     } catch { /* 음원 없음 */ }
+    if (my !== token) return // 로딩 중 나갔음: 아래의 song·data는 이미 다음 곡의 것일 수 있다
     audioBuf = buf
     let chart: Chart | undefined
     if (data.vs && vs.role === 'guest') { // 손님: 방장이 보내는 채보로 친다 (두 사람이 똑같은 채보여야 공정하다)
@@ -190,6 +191,7 @@ export const Play = (sm: SceneManager): Scene => {
       chart = vs.chart
       if (!chart) { if (my === token) leave(data.ladder ? 'ladder' : 'vs'); return }
     } else try { chart = JSON.parse(new TextDecoder().decode(await window.api.readFile(song.dir, chartFile(data.diff)))) } catch { /* 채보 없음 */ }
+    if (my !== token) return
     if (!chart && buf) { // 채보가 없으면 음원에서 자동 생성해 저장
       chart = buildChart(buf, data.diff, song.meta.highlights, LANES)
       try { await window.api.writeFile(song.dir, chartFile(data.diff), JSON.stringify(chart)) } catch { /* 저장 실패해도 이번 플레이는 가능 */ }
@@ -207,6 +209,7 @@ export const Play = (sm: SceneManager): Scene => {
     ns = notes.map(n => ({ ...n, state: 'wait' as const })).sort((a, b) => a.time - b.time)
     head = 0
     sk = new ScoreKeeper(ns.reduce((s, n) => s + judgeCount(n), 0))
+    sk.opt = { r: rmode as 0 | 1 | 2 | 3, m: !rmode && settings.mirror ? 1 : 0, f: settings.fade === 1 || settings.fade === 2 ? settings.fade : 0 }
     endTime = Math.max(...ns.map(n => n.time + (n.duration ?? 0)), (from ?? 0) + 1) + 2
     dur = buf?.duration ?? endTime
     chartOffset = chart?.offset ?? 0
@@ -282,7 +285,7 @@ export const Play = (sm: SceneManager): Scene => {
     },
     render(g) {
       if (!ready) {
-        drawLoading(g, song, undefined, data.vs ? '상대를 기다리는 중…' : undefined, `${LANES}K · ${diffName(data.diff)}`)
+        drawLoading(g, song, undefined, data.vs ? (performance.now() - giveUpAt < 2000 ? 'Esc를 한 번 더 누르면 나갑니다' : '상대를 기다리는 중…') : undefined, `${LANES}K · ${diffName(data.diff)}`)
         return
       }
       const t = dying ? dieTime(performance.now()) : clock.songTime, speed = settings.scroll * BASE_PX
@@ -491,7 +494,13 @@ export const Play = (sm: SceneManager): Scene => {
       }
     },
     keydown(e) {
-      if (!ready) { if (e.key === 'Escape') quit(); return }
+      if (!ready) {
+        if (e.key !== 'Escape') return
+        if (!data.vs) quit()
+        else if (performance.now() - giveUpAt < 2000) { closeVersus(); leave('title') } // 대결·래더 로딩 중: 연결을 끊고 나간다 (실수로 지지 않게 두 번)
+        else giveUpAt = performance.now()
+        return
+      }
       if (paused) {
         if (e.key === 'ArrowDown') pSel = (pSel + 1) % PAUSE_ITEMS.length
         else if (e.key === 'ArrowUp') pSel = (pSel + PAUSE_ITEMS.length - 1) % PAUSE_ITEMS.length

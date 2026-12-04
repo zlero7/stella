@@ -188,3 +188,16 @@ test('문자열로 못 바꾸는 값({"toString":1})을 보내도 서버가 죽�
   assert.equal(proc.exitCode, null)
   assert.equal((await fetch(base + '/version')).status, 200)
 })
+
+test('한 주소에서 방은 3개까지만 연다', async () => {
+  const open = async () => {
+    const ws = new WebSocket(base.replace('http', 'ws'))
+    await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no })
+    const m = await new Promise(ok => { ws.onmessage = e => ok(JSON.parse(e.data)); ws.send(JSON.stringify({ t: 'host' })) })
+    return { ws, t: m.t }
+  }
+  const all = []
+  for (let i = 0; i < 4; i++) all.push(await open())
+  assert.deepEqual(all.map(r => r.t), ['r_room', 'r_room', 'r_room', 'r_err'])
+  all.forEach(r => r.ws.close())
+})

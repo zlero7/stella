@@ -112,7 +112,7 @@ export const SongSelect = (sm: SceneManager): Scene => {
       }
     }
     idx = Math.max(songs.findIndex(s => s.dir === focus), 0)
-    target = pos = idx; di = 0
+    target = pos = idx; di = Math.max(Math.min(di, diffs().length - 1), 0) // 고른 난이도는 유지
     schedulePreview()
   }
   const openSearch = (v: boolean) => {

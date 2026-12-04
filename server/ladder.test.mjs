@@ -237,3 +237,12 @@ test('치는 중에 먼저 나가면 기권패: 지다가 끄거나, 0점을 올
     assert.equal(L.result(ua, mid).result, 'LOSE'); assert.equal(L.result(ub, mid).result, 'WIN')
   }
 })
+
+test('오래 걸린 매치도 끝난 직후의 결과는 남는다 (기록 정리는 끝난 시각부터 센다)', () => {
+  const { L, adv } = setup()
+  const ua = user('a', 500), ub = user('b', 500)
+  const { a, mid } = playedMatch(L, ua, ub)
+  adv(60 * 60 * 1000)
+  L.close(a); L.tick(); adv(2000); L.tick()
+  assert.equal(L.result(ub, mid).result, 'WIN')
+})
