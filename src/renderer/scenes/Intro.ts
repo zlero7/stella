@@ -12,17 +12,17 @@ export const Intro = (sm: SceneManager): Scene => {
   const next = () => { if (step >= 3) finish(); else { step++; sel = 0 } }
   const steps = (): Step[] => [
     { title: 'STEP 1 · 키 확인', sub: '노트가 내려오면 아래 키를 누릅니다',
-      lines: ['4키 모드의 기본 키입니다. 6키 모드와 다른 키로 바꾸고 싶으면 키 바꾸기를 누르세요.', '나중에 설정(F1) → CONTROL에서도 바꿀 수 있습니다.'],
+      lines: ['4키 모드의 기본 키입니다. 6키 모드와 다른 키로 바꾸고 싶으면 키 바꾸기를 누르세요.', '나중에 설정(F1) → 조작에서도 바꿀 수 있습니다.'],
       btns: [['다음', next], ['키 바꾸기', () => sm.go('keys', { keys: 4, back: 'intro' })]] },
     { title: 'STEP 2 · 싱크 보정', sub: '소리와 화면이 어긋나면 이유 없이 어렵게 느껴집니다',
-      lines: ['메트로놈 소리에 맞춰 아무 키나 12번 누르면 자동으로 맞춰집니다 (약 20초).', '유선 이어폰·헤드폰을 권장합니다. 나중에 설정 → GAME 맨 위에서 다시 할 수 있습니다.'],
+      lines: ['메트로놈 소리에 맞춰 아무 키나 12번 누르면 자동으로 맞춰집니다 (약 20초).', '유선 이어폰·헤드폰을 권장합니다. 나중에 설정 → 플레이 → 판정 · 싱크에서 다시 할 수 있습니다.'],
       btns: [['보정하기', () => sm.go('calib', { back: 'intro' })], ['다음', next]] },
     { title: 'STEP 3 · 연습', sub: '곡을 치기 전에 노트 치는 법을 한 번 해 봅니다',
-      lines: ['단노트, 롱노트, 동타를 차례로 쳐 봅니다 (약 40초). 기록은 남지 않습니다.', '건너뛰어도 됩니다. 나중에 설정 → GAME의 튜토리얼에서 다시 할 수 있습니다.'],
+      lines: ['단노트, 롱노트, 동타를 차례로 쳐 봅니다 (약 40초). 기록은 남지 않습니다.', '건너뛰어도 됩니다. 나중에 설정 → 플레이 → 일반의 튜토리얼에서 다시 할 수 있습니다.'],
       btns: [['연습하기', () => sm.go('tutorial', { back: 'intro' })], ['다음', next]] },
-    { title: 'STEP 4 · 로그인', sub: '로그인하면 순위와 레벨이 남습니다',
-      lines: ['로그인하지 않아도 플레이할 수 있지만, 순위·경험치·컬렉션·래더는 로그인해야 씁니다.', '계정은 아이디와 비밀번호만으로 만듭니다. 메인 메뉴의 ACCOUNT에서 언제든 만들 수 있습니다.'],
-      btns: [['시작하기', () => finish()], [account.token ? '이미 로그인했습니다' : '로그인하러 가기', () => { if (!account.token) finish('account', undefined); else finish() }]] }
+    { title: 'STEP 4 · 로그인', sub: '곡을 받으려면 로그인이 필요합니다',
+      lines: ['곡 음원은 로그인해야 받을 수 있습니다. 순위·경험치·컬렉션·래더도 로그인해야 씁니다.', '계정은 아이디와 비밀번호만으로 만듭니다. 메인 메뉴의 ACCOUNT에서 언제든 만들 수 있습니다.'],
+      btns: account.token ? [['시작하기', () => finish()], ['이미 로그인했습니다', () => finish()]] : [['로그인하러 가기', () => finish('account', undefined)], ['나중에 하기', () => finish()]] }
   ]
   const skip = () => finish()
   return {
@@ -44,7 +44,7 @@ export const Intro = (sm: SceneManager): Scene => {
       } else if (step === 2) {
         g.textAlign = 'center'; g.font = `800 28px ${FONT}`; g.fillStyle = '#fff'; g.fillText('단노트 · 롱노트 · 동타', X + W / 2, Y + 205)
       } else {
-        g.textAlign = 'center'; g.font = `800 22px ${FONT}`; g.fillStyle = account.token ? '#7dff9a' : AMBER; g.fillText(account.token ? `${account.nick} 으로 로그인되어 있습니다` : '지금은 손님으로 플레이합니다', X + W / 2, Y + 205)
+        g.textAlign = 'center'; g.font = `800 22px ${FONT}`; g.fillStyle = account.token ? '#7dff9a' : AMBER; g.fillText(account.token ? `${account.nick} 으로 로그인되어 있습니다` : '아직 로그인하지 않았습니다', X + W / 2, Y + 205)
       }
       g.textAlign = 'left'; g.font = `15px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.85)'
       let ly = Y + 290 // 글자 폭을 재서 카드 안에서 줄을 바꾼다

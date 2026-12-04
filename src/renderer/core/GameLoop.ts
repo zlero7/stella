@@ -4,7 +4,7 @@ export let frameT = performance.now()
 // 화면 갱신 상한(fps, 0이면 제한 없음)과 실제로 그려진 fps.
 // auto: 제한이 없는데 수직동기가 꺼져 있어 requestAnimationFrame이 주사율을 넘어 폭주할 때(1000fps 안팎) 걸리는 안전 상한.
 // 그리기 명령이 화면보다 훨씬 빨리 쌓이면 입력과 화면이 몇십~몇백 ms씩 밀려 게임이 안 되므로, 폭주를 감지하면 스스로 묶는다
-export const loop = { cap: 0, fps: 0, auto: 0, guard: true, free: false, display: 0 } // free: 수직동기를 끄고 켠 실행 · display: 제한 없을 때 본 가장 짧은 평균 프레임 간격(ms), 이 화면이 낼 수 있는 속도
+export const loop = { cap: 0, fps: 0, auto: 0, guard: true, free: false, display: 0, onError: undefined as ((e: unknown) => void) | undefined } // free: 수직동기를 끄고 켠 실행 · display: 제한 없을 때 본 가장 짧은 평균 프레임 간격(ms), 이 화면이 낼 수 있는 속도
 // '느린 PC'로 볼 프레임 간격(ms): FPS 제한이나 낮은 주사율(원격 화면 32Hz 등) 때문에 긴 것은 느린 게 아니다
 export const slowLimit = (base: number) => Math.max(base, loop.cap ? 1300 / loop.cap : 0, loop.display * 1.3)
 // guard: 폭주 방지를 쓸지 (설정)
@@ -59,9 +59,10 @@ export function startLoop(update: (dt: number) => void, render: () => void) {
     }
     const w0 = performance.now(), dt = now - last
     frameT = now
-    update(dt / 1000)
+    // 예외가 한 번 나도 다음 프레임은 계속 예약한다: 여기서 빠지면 화면이 그대로 멈춘다
+    try { update(dt / 1000) } catch (e) { loop.onError?.(e) }
     last = now
-    render()
+    try { render() } catch (e) { loop.onError?.(e) }
     dts[wi] = Math.min(dt, 1000); works[wi] = performance.now() - w0; wi = (wi + 1) % N; wn++
     if (loop.free && (loop.cap || (loop.guard && loop.auto))) wait()
     else requestAnimationFrame(frame)

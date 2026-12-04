@@ -1,6 +1,8 @@
 import './tauriApi' // 가장 먼저: Storage 등이 불러올 때 window.api를 읽는다
 import { SceneManager } from './core/SceneManager'
 import { loop, slowLimit, startLoop } from './core/GameLoop'
+import { logError } from './data/errorLog'
+import { APP_VERSION } from './data/Update'
 import { drawStatsHud } from './render/statsHud'
 import { Title } from './scenes/Title'
 import { Loading } from './scenes/Loading'
@@ -117,6 +119,10 @@ const fpsLimit = () => {
   return cap
 }
 loop.free = !settings.vsync
+// 오류는 설정 파일에 남기고 계속 돈다. 그리다 만 save/clip이 다음 프레임에 남지 않게 캔버스를 초기화한다
+loop.onError = e => { logError(e, APP_VERSION); g.reset() }
+addEventListener('error', e => logError(e.error ?? e.message, APP_VERSION))
+addEventListener('unhandledrejection', e => logError(e.reason, APP_VERSION))
 startLoop(dt => sm.update(dt), () => {
   loop.cap = fpsLimit()
   loop.guard = !!settings.fpsGuard

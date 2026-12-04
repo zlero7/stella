@@ -125,10 +125,11 @@ export const Title = (sm: SceneManager): Scene => {
     },
     keydown(e) {
       if (updating) return // 받는 중에 곡을 치기 시작하면 설치할 때 앱이 도중에 꺼진다
-      if ((e.key === 'u' || e.key === 'U') && updateInfo.value && window.api && !updMsg) { // 새 버전: 받아서 덮어 깔고 다시 시작 (곡은 그대로)
+      if ((e.key === 'u' || e.key === 'U') && updateInfo.value && window.api) { // 실패했으면 U로 다시 받는다 (받는 중에는 위에서 막힌다)
+        // 새 버전: 받아서 덮어 깔고 다시 시작 (곡은 그대로)
         updMsg = '새 버전을 받는 중… 끝나면 자동으로 다시 시작됩니다'
         updating = true
-        window.api.update(updateInfo.value.latest).catch(err => { updating = false; updMsg = `업데이트 실패 (${String(err.message).slice(0, 60)}) — ${updateInfo.value?.url.replace('https://', '')} 에서 직접 받으세요` })
+        window.api.update(updateInfo.value.latest).catch(err => { updating = false; updMsg = `업데이트 실패 (${String(err.message).slice(0, 60)}) — ${updateInfo.value?.url.replace('https://', '')} 에서 직접 받으세요 (U: 다시 시도)` })
         return
       }
       if (!menu) { if (!ign(e.key) && e.key !== 'Escape') { open(true); sel = 0 } return }

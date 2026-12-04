@@ -3305,7 +3305,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "stella"
-version = "0.11.34"
+version = "0.11.35"
 dependencies = [
  "local-ip-address",
  "percent-encoding",
