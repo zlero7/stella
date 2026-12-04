@@ -187,7 +187,7 @@ export function createLadder({ pool, len = () => 0, save, log = () => {}, now = 
         const p = m.players.find(p => p.sock === sock); if (!p || m.phase === 'done') continue
         p.gone = true
         if (m.bot && m.phase === 'play' && !p.rep) { finish(m); continue } // 봇 판에서 사람이 결과 없이 나가면 바로 접는다 (LP 변화 없음). 결과를 낸 뒤 나갔으면 봇이 끝까지 쳐서 결과를 낸다
-        if ((m.phase === 'prep' || m.phase === 'between') && m.started && !m.bot) { conclude(m, m.players.indexOf(p) === 0 ? 0 : 1); continue } // 첫 판을 시작한 뒤에 나가면 기권패 (사람끼리일 때)
+        if (['prep', 'play', 'between'].includes(m.phase) && m.started && !m.bot) { conclude(m, m.players.indexOf(p) === 0 ? 0 : 1); continue } // 첫 판을 시작한 뒤에 나가면(치는 중 포함) 먼저 나간 쪽이 기권패 (사람끼리일 때)
         if (m.phase === 'ban' || m.phase === 'prep' || m.phase === 'between') cancel(m, '상대가 나가서 매치가 취소됐습니다')
         else if (settled(m)) finish(m)
       }

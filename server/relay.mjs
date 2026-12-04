@@ -22,6 +22,8 @@ const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // 헷갈리는 글자(I, O, 0, 1
 const newCode = () => { for (;;) { const c = Array.from({ length: 5 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join(''); if (!rooms.has(c)) return c } }
 const send = (s, o) => s.send(JSON.stringify(o))
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a)
+// 요청 하나의 예외(예: 문자열로 못 바꾸는 값)로 공개 서버 전체가 꺼지지 않게: 기록만 하고 계속 돈다
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, e => log('오류', e?.stack ?? e))
 process.on('unhandledRejection', e => log('처리 안 된 오류', e?.message ?? e)) // 요청 하나의 오류가 서버 전체를 끄지 않게
 // 앱이 "새 버전이 있다"를 알리는 데 쓴다: 지금 서버가 있는 저장소의 버전이 최신이다 (릴리스를 만들 때 package.json 버전을 올린다)
 // 공지: 서버 데이터 폴더의 notice.txt 첫 줄(최대 120자)을 앱 시작 화면에 보여 준다. 파일을 고치면 바로 바뀌고, 없거나 비어 있으면 안 보인다
@@ -408,7 +410,7 @@ wss.on('connection', sock => {
       st.timer = setTimeout(() => sock.terminate(), WAIT_MS)
       send(sock, { t: 'r_room', code: st.code }); log('방 열림', st.code, `(${rooms.size}개)`)
     } else if (m.t === 'join') {
-      const c = String(m.code ?? '').toUpperCase().trim(), host = rooms.get(c)
+      const c = (typeof m.code === 'string' ? m.code : '').toUpperCase().trim(), host = rooms.get(c)
       if (!host || host === sock || host.st.peer) { send(sock, { t: 'r_err', msg: '그 코드의 방이 없습니다' }); sock.close(); return }
       rooms.delete(c); clearTimeout(host.st.timer)
       st.peer = host; host.st.peer = sock

@@ -248,7 +248,10 @@ export const Play = (sm: SceneManager): Scene => {
           if (Math.abs(video.currentTime - t) > 0.2) video.currentTime = t // 어긋나면 곡 시각으로 되감기/건너뛰기
         }
       }
-      if (resumeAt && performance.now() >= resumeAt) { resumeAt = 0; clock.resume() }
+      if (resumeAt && performance.now() >= resumeAt) {
+        resumeAt = 0; clock.resume()
+        for (const n of ns) if (n.state === 'hold' && !down.has(n.lane)) release(n.lane, clock.songTime - settings.judgeOffset / 1000) // 멈춘 동안 손을 뗀 롱노트는 뗀 것으로 친다
+      }
       if (!ready || paused || resumeAt || finished) return
       if (dying) { // 느려지는 중: 판정은 멈추고, 끝나면 결과로
         if (performance.now() - dying > (DIE_S + 0.4) * 1000) { finished = true; clock.stop(); dropVideo(); sm.go(data.vs ? 'vsresult' : 'result', { song, diff: data.diff, sk, failed: true, keys: LANES, practice, fromPct: data.fromPct }) }
@@ -509,7 +512,7 @@ export const Play = (sm: SceneManager): Scene => {
         saveSettings(); speedAt = performance.now(); return
       }
       const l = laneOf(e)
-      if (l >= 0 && l < LANES) { down.add(l); if (!finished && !resumeAt && !dying) press(l, clock.timeAt(e.timeStamp) - settings.judgeOffset / 1000) }
+      if (l >= 0 && l < LANES && !e.repeat) { down.add(l); if (!finished && !resumeAt && !dying) press(l, clock.timeAt(e.timeStamp) - settings.judgeOffset / 1000) }
     },
     keyup(e) {
       const l = laneOf(e)

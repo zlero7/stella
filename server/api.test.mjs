@@ -177,3 +177,14 @@ test('곡 목록: 영상·음원이 아닌 파일에는 수정 시각(t)이 있�
   const files = (await (await fetch(`${base}/songs/index.json`)).json()).flatMap(s => s.files)
   assert.ok(files.every(f => (/\.mp4$/.test(f.name) ? f.t === undefined : f.t > 0)))
 })
+
+test('문자열로 못 바꾸는 값({"toString":1})을 보내도 서버가 죽지 않는다', async () => {
+  const bad = { toString: 1 }
+  const ws = new WebSocket(base.replace('http', 'ws'))
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no })
+  await new Promise(ok => { ws.onclose = ok; ws.onmessage = () => {}; ws.send(JSON.stringify({ t: 'join', code: bad })) })
+  await call('/auth/login', { id: bad, pw: bad }).catch(() => {})
+  await sleep(200)
+  assert.equal(proc.exitCode, null)
+  assert.equal((await fetch(base + '/version')).status, 200)
+})

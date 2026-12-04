@@ -226,3 +226,14 @@ test('4K와 6K는 따로 짝지어지고, 6K 매치는 6키로 시작한다', ()
   for (let i = 0; i < POOL - KEEP; i++) L.message(i % 2 ? second : first, { t: 'l_ban', idx: i })
   assert.equal(last(a, 'l_start').keys, 6)
 })
+
+test('치는 중에 먼저 나가면 기권패: 지다가 끄거나, 0점을 올리고 끊어도 이기지 못한다', () => {
+  for (const reported of [false, true]) {
+    const { L } = setup()
+    const ua = user('a', 500), ub = user('b', 500)
+    const { a, b, mid } = playedMatch(L, ua, ub)
+    if (reported) L.report(ua, mid, { score: 0, failed: true })
+    L.close(a); L.close(b) // 중계 서버는 나간 쪽 다음에 상대 연결도 끊는다
+    assert.equal(L.result(ua, mid).result, 'LOSE'); assert.equal(L.result(ub, mid).result, 'WIN')
+  }
+})
